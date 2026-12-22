@@ -396,4 +396,4 @@ python manage.py create_admin    # reads ADMIN_* env vars
 
 ## License
 
-Licensed under the [Apache License 2.0](./LICENSE).
+Licensed under the [Apache License 2.0](../LICENSE).
