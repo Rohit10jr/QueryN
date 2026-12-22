@@ -171,7 +171,6 @@ backend/
 ├── samples/
 │   └── netflix.sqlite3       # Sample DB attached to every new user
 ├── requirements.txt
-├── render.yaml               # Render Blueprint
 └── .python-version           # 3.12
 ```
 
@@ -323,14 +322,14 @@ Restart the container after changing: `docker compose up -d --force-recreate bac
 
 ## Deployment (Render)
 
-The repo includes a `render.yaml` Blueprint. To deploy:
+The repository root includes a `render.yaml` Blueprint with `rootDir: backend`. To deploy:
 
 1. **Provision Postgres**: create a new Render PostgreSQL instance.
 2. **Enable pgvector** — in the database's web shell:
    ```sql
    CREATE EXTENSION IF NOT EXISTS vector;
    ```
-3. **Create the Web Service**: point it at the repo. If using Blueprint, Render reads `render.yaml` and wires the DB automatically.
+3. **Create the Web Service**: point it at the repo and set **Root Directory** to `backend`. If using Blueprint, Render reads `render.yaml` and wires the DB and root directory automatically.
 4. **Set env vars** on the web service (see the table above — at minimum: `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS`, `GROQ_API_KEY`, `GEMINI_API_KEY`, optional admin + CORS).
 5. **Build command**:
    ```
