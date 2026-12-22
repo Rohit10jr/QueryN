@@ -3,10 +3,7 @@
 import { tanstackConfig } from '@tanstack/eslint-config';
 import reactHooks from 'eslint-plugin-react-hooks';
 
-import rootConfig from '../../eslint.config.js';
-
 export default [
-	...rootConfig,
 	...tanstackConfig,
 	{
 		plugins: {
