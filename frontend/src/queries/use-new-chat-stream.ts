@@ -213,7 +213,7 @@ export function useNewChatStream() {
 					break;
 			}
 		},
-		[qc, navigate, commitNavigation],
+		[qc, commitNavigation],
 	);
 
 	const sendMessage = useCallback(
