@@ -199,3 +199,14 @@ filterwarnings = [
     "ignore::DeprecationWarning:rest_framework.*",
     "ignore::PendingDeprecationWarning",
 ]
+
+[dependency-groups]
+dev = [
+    "detect-secrets>=1.5",
+    "pre-commit>=3.7",
+    "pytest>=8.2",
+    "pytest-cov>=5.0",
+    "pytest-django>=4.8",
+    "pytest-mock>=3.14",
+    "ruff==0.8.4",
+]
