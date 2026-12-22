@@ -1,6 +1,7 @@
 # Local development stack. One command spins up Postgres (with pgvector)
 # + the Django backend wired together.
 #
+#   cd backend                              # this file and the Dockerfile live here
 #   cp .env.docker.example .env.docker      # fill in GROQ_API_KEY + GEMINI_API_KEY
 #   docker compose up --build
 #
