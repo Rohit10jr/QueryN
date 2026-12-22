@@ -1,0 +1,17 @@
+# Root ignore file. Folder-specific rules live in backend/.gitignore and
+# frontend/.gitignore.
+
+# Local working notes — never committed
+resource/
+CLAUDE.md
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+*.swp
+*.swo
+*~
