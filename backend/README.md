@@ -38,8 +38,8 @@ Both agents stream tokens, tool calls, and results to the frontend over SSE. The
 ### 1. Clone and create a venv
 
 ```powershell
-git clone https://github.com/Rohit10jr/agent-sql-schema.git
-cd agent-sql-schema/backend
+git clone https://github.com/Rohit10jr/QueryN.git
+cd QueryN/backend
 python -m venv .venv
 .\.venv\Scripts\activate
 ```
@@ -262,8 +262,8 @@ Frontend devs collaborating on this project don't need to install Python, Postgr
 
 ```powershell
 # 1. Clone
-git clone https://github.com/Rohit10jr/agent-sql-schema.git
-cd agent-sql-schema/backend
+git clone https://github.com/Rohit10jr/QueryN.git
+cd QueryN/backend
 
 # 2. Copy the env template and paste in your API keys
 cp .env.docker.example .env.docker
