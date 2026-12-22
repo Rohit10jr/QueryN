@@ -16,6 +16,7 @@ export default [
 			'@typescript-eslint/no-explicit-any': 'off',
 			'@typescript-eslint/array-type': 'off',
 			'@typescript-eslint/no-unnecessary-condition': 'off',
+			'@typescript-eslint/naming-convention': 'off',
 			'react-hooks/exhaustive-deps': 'error',
 		},
 	},
