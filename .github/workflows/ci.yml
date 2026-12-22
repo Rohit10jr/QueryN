@@ -20,12 +20,53 @@ permissions:
   contents: read
 
 jobs:
+  # ── Change detection ──────────────────────────────────────────────────────
+  # Works out which half of the repository a pull request touches, so a
+  # backend-only change doesn't run the frontend job and vice versa. Files
+  # outside backend/ and frontend/ (this workflow, root config) count for
+  # both halves. Pushes to main always run everything.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out which halves changed
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          backend=true
+          frontend=true
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            # Three-dot diff: only what the pull request itself changes.
+            files="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+            echo "$files"
+            shared="$(echo "$files" | grep -Ev '^(backend|frontend)/' || true)"
+            if [ -z "$shared" ]; then
+              echo "$files" | grep -q '^backend/' || backend=false
+              echo "$files" | grep -q '^frontend/' || frontend=false
+            fi
+          fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+
   # ── Lint job ──────────────────────────────────────────────────────────────
   # Runs pre-commit on every file: ruff lint + format + hygiene + secret scan.
   # Independent of the test job — failures here don't block tests from running.
   # The config sits at the repository root and scopes its hooks to backend/.
   backend-lint:
     name: Backend lint (pre-commit)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -56,6 +97,8 @@ jobs:
   # the test database that pytest-django auto-provisions.
   backend-test:
     name: Backend tests (pytest)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -127,3 +170,33 @@ jobs:
       # Fails if a model change was committed without its migration.
       - name: Check for missing migrations
         run: python manage.py makemigrations --check --dry-run
+
+  # ── Frontend job ──────────────────────────────────────────────────────────
+  # Type check + ESLint, then a production build.
+  frontend:
+    name: Frontend (lint + build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (tsc + eslint)
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
