@@ -1,0 +1,13 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="qnp_grad_pg" x1="54" y1="6" x2="10" y2="58" gradientUnits="userSpaceOnUse">
+<stop stop-color="#C3C3C3"/>
+<stop offset="1" stop-color="#595959"/>
+</linearGradient>
+<mask id="qnp_hole_pg">
+<rect width="64" height="64" fill="white"/>
+<rect x="22.5" y="22.5" width="19" height="19" rx="5" transform="rotate(45 32 32)" fill="black"/>
+</mask>
+</defs>
+<rect x="9.5" y="9.5" width="45" height="45" rx="13" transform="rotate(45 32 32)" fill="url(#qnp_grad_pg)" mask="url(#qnp_hole_pg)"/>
+</svg>

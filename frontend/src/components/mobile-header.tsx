@@ -1,0 +1,19 @@
+import { PanelLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useSidebar } from '@/contexts/sidebar';
+
+export function MobileHeader() {
+	const { isMobile, openMobile } = useSidebar();
+
+	if (!isMobile) {
+		return null;
+	}
+
+	return (
+		<div className='group/header flex items-center gap-2 px-3 py-2 shrink-0 border-b border-border/60 bg-panel/95 backdrop-blur supports-[backdrop-filter]:bg-panel/80'>
+			<Button variant='outline' size='sm' onClick={openMobile} className='gap-2 rounded-full px-3 shadow-none'>
+				<PanelLeft className='size-4 shrink-0' strokeWidth={1.5} />
+			</Button>
+		</div>
+	);
+}
