@@ -3,11 +3,11 @@ import { StrictMode } from 'react';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
 import { PostHogProvider } from './contexts/posthog.provider';
 import { ThemeProvider } from './contexts/theme.provider';
 import { routeTree } from './routeTree.gen';
 import reportWebVitals from './reportWebVitals';
+import type { UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
 
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {
@@ -46,14 +46,14 @@ export const queryClient = new QueryClient({
 // returns safe defaults: queries resolve to `null` instantly, mutations throw.
 // Replace specific procedures with real Django calls one at a time.
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 type AnyFn = (...args: any[]) => any;
 
 function makeStub(path: string[]): unknown {
 	const target: Record<string, AnyFn> = {
 		queryOptions: (..._args: unknown[]) => ({
 			queryKey: ['__stub__', ...path, ..._args],
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			queryFn: async (): Promise<any> => null,
 		}),
 		mutationOptions: (opts: Record<string, unknown> = {}) => ({
@@ -65,7 +65,7 @@ function makeStub(path: string[]): unknown {
 		queryKey: (..._args: unknown[]) => ['__stub__', ...path, ..._args],
 		infiniteQueryOptions: (..._args: unknown[]) => ({
 			queryKey: ['__stub__', ...path, ..._args],
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			 
 			queryFn: async (): Promise<any> => ({ items: [], nextCursor: null }),
 			initialPageParam: null,
 			getNextPageParam: () => null,
@@ -87,7 +87,7 @@ function makeStub(path: string[]): unknown {
 // `trpc.namespace.procedure.queryOptions()` stays callable at any depth.
 // We use `any` for TData so consumers don't have to cast `data?.x` at every site —
 // this is a stub; real type safety returns when each procedure gets a Django call.
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 interface TrpcStubProcedure {
 	queryOptions: (input?: unknown, opts?: unknown) => UseQueryOptions<any, Error, any>;
 	// Opts is typed as `Partial<UseMutationOptions>` so caller callbacks like
@@ -97,10 +97,10 @@ interface TrpcStubProcedure {
 	infiniteQueryOptions: (input?: unknown, opts?: unknown) => UseQueryOptions<any, Error, any>;
 }
 type TrpcStubProxy = TrpcStubProcedure & { [key: string]: TrpcStubProxy };
-/* eslint-enable @typescript-eslint/no-explicit-any */
+ 
 
 /** Stub tRPC proxy. No HTTP requests fire. Replace per-procedure as Django endpoints come online. */
-export const trpc = makeStub([]) as unknown as TrpcStubProxy;
+export const trpc = makeStub([]) as TrpcStubProxy;
 
 /** Stub trpcClient — kept for any direct imports; throws on any call. */
 export const trpcClient = new Proxy(

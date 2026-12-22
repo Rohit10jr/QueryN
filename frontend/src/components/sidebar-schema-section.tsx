@@ -7,8 +7,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Ellipsis, Pencil, Star, StarOff, TrashIcon } from 'lucide-react';
 
+import type { SchemaProjectListItem } from '@/queries/use-schema-list-query';
 import {
-	type SchemaProjectListItem,
 	useSchemaDeleteMutation,
 	useSchemaListQuery,
 	useSchemaRenameMutation,

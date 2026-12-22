@@ -17,7 +17,7 @@ export const OutputSchema = z.object({
 	entries: z.array(EntrySchema),
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+ 
 const OutputSchemaV0 = z.array(EntrySchema);
 
 export type Input = z.infer<typeof InputSchema>;

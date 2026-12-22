@@ -6,21 +6,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
+import type { AgentEvent, AgentErrorPayload } from '@/lib/django-stream';
+import type { ChatHistoryResponse, HistoryMessage, HistoryPart } from '@/queries/use-chat-history-query';
+import type { ListChatResponse } from '@/queries/use-chat-list-query';
 import {
 	streamSqlAgent,
 	cancelRun,
 	ConcurrentRunError,
-	type AgentEvent,
-	type AgentErrorPayload,
 } from '@/lib/django-stream';
 import {
 	chatHistoryQueryKey,
 	useChatHistoryQuery,
-	type ChatHistoryResponse,
-	type HistoryMessage,
-	type HistoryPart,
 } from '@/queries/use-chat-history-query';
-import { CHAT_LIST_QUERY_KEY, type ListChatResponse } from '@/queries/use-chat-list-query';
+import { CHAT_LIST_QUERY_KEY  } from '@/queries/use-chat-list-query';
 import { chatActivityStore } from '@/stores/chat-activity';
 
 interface UseChatStreamOptions {

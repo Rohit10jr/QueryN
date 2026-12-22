@@ -19,7 +19,7 @@ export function createLocalStorage<T>(key: string, defaultValue?: T): LocalStora
 			} catch {
 				// Ignore parse errors
 			}
-			return (defaultValue ?? null) as T | null;
+			return defaultValue ?? null;
 		},
 
 		set(value: T | null) {

@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import type { Connection, ConnectionOptions, ConnectionSchema } from "@/lib/connections";
 import {
   Dialog,
   DialogContent,
@@ -18,10 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
-  connectionsApi,
-  type Connection,
-  type ConnectionOptions,
-  type ConnectionSchema,
+  connectionsApi
 } from "@/lib/connections";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -119,7 +117,7 @@ export function ConnectionFormDialog({
       setError(
         err instanceof ApiError
           ? err.message
-          : ((err as Error)?.message ?? "Failed to create connection"),
+          : (err?.message ?? "Failed to create connection"),
       );
     },
   });
@@ -135,7 +133,7 @@ export function ConnectionFormDialog({
       onOpenChange(false);
     },
     onError: (err) => {
-      setError((err as Error)?.message ?? "Failed to upload file");
+      setError(err?.message ?? "Failed to upload file");
     },
   });
 

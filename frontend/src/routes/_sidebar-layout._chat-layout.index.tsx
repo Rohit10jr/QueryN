@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useRef } from 'react';
+import type { ChatComposerSendOpts } from '@/components/chat-composer';
 import { useSession } from '@/lib/auth-client';
 import { capitalize } from '@/lib/utils';
-import { ChatComposer, type ChatComposerSendOpts } from '@/components/chat-composer';
+import { ChatComposer  } from '@/components/chat-composer';
 import { AgentErrorBanner } from '@/components/chat/agent-error-banner';
 import { useNewChatStream } from '@/queries/use-new-chat-stream';
 import { useSchemaStream } from '@/queries/use-schema-stream';

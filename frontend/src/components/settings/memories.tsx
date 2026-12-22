@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Memory } from '@/queries/use-memories';
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -16,7 +17,7 @@ import { ErrorMessage } from '@/components/ui/error-message';
 import { SettingsCard } from '@/components/ui/settings-card';
 import { Textarea } from '@/components/ui/textarea';
 import { SettingsMemoryItem, SettingsMemorySkeleton } from '@/components/settings/memory-item';
-import { useMemoriesQuery, useMemoryMutations, type Memory } from '@/queries/use-memories';
+import { useMemoriesQuery, useMemoryMutations  } from '@/queries/use-memories';
 
 export function SettingsMemories() {
 	const { data: memories, isLoading } = useMemoriesQuery();

@@ -15,7 +15,7 @@ export const OutputSchema = z.object({
 	files: z.array(FileSchema),
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+ 
 const OutputSchemaV0 = z.array(FileSchema);
 
 export type File = z.infer<typeof FileSchema>;

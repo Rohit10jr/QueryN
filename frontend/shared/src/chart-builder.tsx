@@ -19,7 +19,7 @@ import {
 	YAxis,
 } from 'recharts';
 
-import * as displayChart from './tools/display-chart';
+import type * as displayChart from './tools/display-chart';
 
 export const DEFAULT_COLORS = ['#104e64', '#f54900', '#009689', '#ffb900', '#fe9a00'];
 

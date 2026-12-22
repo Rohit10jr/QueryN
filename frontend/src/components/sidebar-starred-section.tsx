@@ -5,11 +5,13 @@
 
 import { useCallback, useMemo, useState } from 'react';
 
+import type { ChatListItem } from '@/queries/use-chat-list-query';
+import type { SchemaProjectListItem } from '@/queries/use-schema-list-query';
 import { ChatListItem as ChatListItemComponent } from '@/components/sidebar-chat-list-item';
 import { SchemaProjectListRow } from '@/components/sidebar-schema-section';
 import { SidebarSectionHeader } from '@/components/sidebar-section-header';
-import { type ChatListItem, useChatListQuery } from '@/queries/use-chat-list-query';
-import { type SchemaProjectListItem, useSchemaListQuery } from '@/queries/use-schema-list-query';
+import {  useChatListQuery } from '@/queries/use-chat-list-query';
+import {  useSchemaListQuery } from '@/queries/use-schema-list-query';
 import { cn, hideIf } from '@/lib/utils';
 
 const STORAGE_KEY = 'sidebar-starred-open';

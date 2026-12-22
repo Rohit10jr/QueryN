@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
+import type { AgentType } from '@/components/agent-picker';
 import { Button } from '@/components/ui/button';
 import { ConnectionPicker } from '@/components/connection-picker';
 import { ModelPicker, getInitialModel, persistModel } from '@/components/model-picker';
-import { AgentPicker, getInitialAgent, persistAgent, type AgentType } from '@/components/agent-picker';
+import { AgentPicker, getInitialAgent, persistAgent  } from '@/components/agent-picker';
 import { cn } from '@/lib/utils';
 
 export interface ChatComposerSendOpts {

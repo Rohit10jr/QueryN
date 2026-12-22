@@ -81,7 +81,7 @@ const buildCategoryRows = (
 		const row: Record<string, unknown> = { name: String(label) };
 		for (const ds of config.data.datasets) {
 			const key = ds.label || 'value';
-			row[key] = (ds.data as unknown[])[i];
+			row[key] = ds.data[i];
 		}
 		return row;
 	});
@@ -91,7 +91,7 @@ const buildPieRows = (
 	config: ChartConfig,
 ): Array<{ name: string; value: number }> => {
 	const labels = config.data.labels ?? [];
-	const values = (config.data.datasets[0]?.data as unknown[]) ?? [];
+	const values = config.data.datasets[0]?.data ?? [];
 	return labels.map((label, i) => ({
 		name: String(label),
 		value: Number(values[i] ?? 0),
@@ -101,7 +101,7 @@ const buildPieRows = (
 const buildScatterRows = (
 	config: ChartConfig,
 ): Array<{ x: number; y: number }> => {
-	const points = (config.data.datasets[0]?.data as unknown[]) ?? [];
+	const points = config.data.datasets[0]?.data ?? [];
 	return points.map((p) => {
 		const point = p as { x?: unknown; y?: unknown };
 		return { x: Number(point.x ?? 0), y: Number(point.y ?? 0) };
@@ -165,7 +165,7 @@ export function ChartRenderer({ config }: Props) {
 		if (!svg) return;
 		setIsDownloading(true);
 		try {
-			downloadSvgAsPng(svg as SVGSVGElement, title);
+			downloadSvgAsPng(svg, title);
 		} finally {
 			setTimeout(() => setIsDownloading(false), 500);
 		}
