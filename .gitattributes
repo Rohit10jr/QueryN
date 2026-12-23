@@ -68,4 +68,3 @@
 # ── Linguist hints (collapse generated files in GitHub diffs) ──────
 frontend/src/routeTree.gen.ts      linguist-generated=true
 frontend/package-lock.json         linguist-generated=true
-frontend/shared/package-lock.json  linguist-generated=true

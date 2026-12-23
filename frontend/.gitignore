@@ -1,6 +1,5 @@
 # ── Dependencies ───────────────────────────────────────────────────
 node_modules/
-shared/node_modules/
 .pnp
 .pnp.js
 .pnp.cjs

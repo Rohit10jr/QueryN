@@ -12,7 +12,6 @@ import { defineConfig } from 'vite';
 const toPosix = (p: string) => p.replace(/\\/g, '/');
 const ROOT = toPosix(fileURLToPath(new URL('.', import.meta.url)));
 const SRC = `${ROOT}src`;
-const SHARED = `${ROOT}shared/src`;
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -36,10 +35,6 @@ export default defineConfig({
 	resolve: {
 		// Use array form so order is explicit and regex can match subpaths.
 		alias: [
-			// ── @nao/shared ── lives inside this repo at ./shared/src
-			// (Vite auto-resolves extensions, so `@nao/shared/types` → types.ts)
-			{ find: /^@nao\/shared\/(.+)$/, replacement: `${SHARED}/$1` },
-
 			// ── App internal alias ──
 			{ find: '@', replacement: SRC.replace(/\/$/, '') },
 		],
