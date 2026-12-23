@@ -1,6 +1,5 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { ModifyPassword } from '../components/modify-password';
-import { useDisposeInactiveAgents } from '@/hooks/use-agent';
 import { useSessionOrNavigateToIndexPage } from '@/hooks/use-session-or-navigate-to-index-page';
 import { useNavigateToResetPasswordPageIfNeeded } from '@/hooks/useNavigateToResetPasswordPageIfNeeded';
 import { useIdentifyPostHog } from '@/hooks/use-identify-posthog';
@@ -11,7 +10,6 @@ export const Route = createRootRoute({
 
 function RootComponent() {
 	const session = useSessionOrNavigateToIndexPage();
-	useDisposeInactiveAgents();
 	useIdentifyPostHog();
 
 	if (useNavigateToResetPasswordPageIfNeeded()) {
