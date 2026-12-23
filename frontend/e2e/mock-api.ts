@@ -45,6 +45,9 @@ export async function mockApi(page: Page): Promise<string[]> {
 		if (key === 'POST /logout/') {
 			return json(route, { message: 'Logged out' });
 		}
+		if (key === 'PUT /update-profile/') {
+			return json(route, { success: true, message: 'Profile updated', user: testUser });
+		}
 		if (key === 'GET /whoami/') {
 			return json(route, testUser);
 		}

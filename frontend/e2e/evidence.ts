@@ -20,6 +20,9 @@ export const SHOTS = [
 	'schema-project--user',
 	'schema-diagram--user',
 	'settings-account--user',
+	'edit-profile-dialog--user',
+	'forgot-password--anonymous',
+	'reset-password--anonymous',
 	'settings-memory--user',
 	'settings-usage--user',
 ] as const;
