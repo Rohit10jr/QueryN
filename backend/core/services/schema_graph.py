@@ -45,11 +45,9 @@ logger = logging.getLogger(__name__)
 # Models the schema agent exposes — mirrors the frontend model picker.
 SUPPORTED_MODELS = (
     "openai/gpt-oss-120b",
-    "groq/compound",
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "qwen/qwen3-32b",
+    "qwen/qwen3.8-27b",
 )
-DEFAULT_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 SUMMARIZE_MODEL = "openai/gpt-oss-120b"
 
 MAX_TOKENS_BEFORE_SUMMARY = 2500
