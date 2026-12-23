@@ -37,9 +37,7 @@ export default defineConfig({
 		// Use array form so order is explicit and regex can match subpaths.
 		alias: [
 			// ── @nao/shared ── lives inside this repo at ./shared/src
-			// Specific index import first, then regex catch-all for subpaths
 			// (Vite auto-resolves extensions, so `@nao/shared/types` → types.ts)
-			{ find: /^@nao\/shared$/, replacement: `${SHARED}/index.ts` },
 			{ find: /^@nao\/shared\/(.+)$/, replacement: `${SHARED}/$1` },
 
 			// ── App internal alias ──
