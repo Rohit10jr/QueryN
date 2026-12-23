@@ -1,25 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import Fuse from 'fuse.js';
-import { Folder, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 import type { FuseResult } from 'fuse.js';
-import type { ProjectOption } from '@/components/project-selector';
 import type { SettingsSearchEntry } from '@/components/settings-search-index';
 
-import { ProjectSelector } from '@/components/project-selector';
 import { settingsSearchIndex } from '@/components/settings-search-index';
 import { cn, hideIf } from '@/lib/utils';
-
-interface NavContext {
-	isAdmin: boolean;
-	isCloud: boolean;
-}
 
 interface NavItem {
 	label: string;
 	to?: string;
-	visible?: (ctx: NavContext) => boolean;
 	type?: 'divider' | 'item';
 }
 
@@ -52,11 +44,6 @@ const settingsNavItems: NavItem[] = [
 
 interface SidebarSettingsNavProps {
 	isCollapsed: boolean;
-	isAdmin: boolean;
-	isCloud: boolean;
-	projects: ProjectOption[];
-	currentProjectId?: string;
-	onProjectChange: (projectId: string) => void;
 }
 
 function dedupeByPage(results: FuseResult<SettingsSearchEntry>[]) {
@@ -70,20 +57,11 @@ function dedupeByPage(results: FuseResult<SettingsSearchEntry>[]) {
 	});
 }
 
-export function SidebarSettingsNav({
-	isCollapsed,
-	isAdmin,
-	isCloud,
-	projects,
-	currentProjectId,
-	onProjectChange,
-}: SidebarSettingsNavProps) {
+export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 	const navigate = useNavigate();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState('');
 
-	const navItems = settingsNavItems.filter((item) => item.visible?.({ isAdmin, isCloud }) ?? true);
-	const canSwitchProjects = projects.length > 1 && !!currentProjectId;
 
 	useEffect(() => {
 		const handleSlashKey = (e: KeyboardEvent) => {
@@ -102,7 +80,7 @@ export function SidebarSettingsNav({
 	}, [isCollapsed]);
 
 	const fuse = useMemo(() => {
-		const entries = settingsSearchIndex.filter((e) => (!e.adminOnly || isAdmin) && (!e.cloudHidden || !isCloud));
+		const entries = settingsSearchIndex.filter((e) => !e.adminOnly);
 		return new Fuse(entries, {
 			keys: [
 				{ name: 'title', weight: 0.4 },
@@ -113,7 +91,7 @@ export function SidebarSettingsNav({
 			threshold: 0.4,
 			includeScore: true,
 		});
-	}, [isAdmin, isCloud]);
+	}, []);
 
 	const results = useMemo(() => {
 		if (query.length < 2) {
@@ -201,7 +179,7 @@ export function SidebarSettingsNav({
 			) : (
 			*/}
 				<nav className='flex flex-col gap-1 px-2 pt-2'>
-					{navItems.map((item) => {
+					{settingsNavItems.map((item) => {
 						if (item.type === 'divider') {
 							return (
 								<div
@@ -212,8 +190,6 @@ export function SidebarSettingsNav({
 								</div>
 							);
 						}
-
-						const isProjectItem = item.to === '/settings/project';
 
 						return (
 							<div key={item.to} className='flex flex-col'>
@@ -231,13 +207,6 @@ export function SidebarSettingsNav({
 								>
 									{item.label}
 								</Link>
-								{isProjectItem && canSwitchProjects && currentProjectId && (
-									<ProjectSwitcherSubItem
-										projects={projects}
-										currentProjectId={currentProjectId}
-										onChange={onProjectChange}
-									/>
-								)}
 							</div>
 						);
 					})}
@@ -245,33 +214,6 @@ export function SidebarSettingsNav({
 			{/*
 			)}
 			*/}
-		</div>
-	);
-}
-
-function ProjectSwitcherSubItem({
-	projects,
-	currentProjectId,
-	onChange,
-}: {
-	projects: ProjectOption[];
-	currentProjectId: string;
-	onChange: (projectId: string) => void;
-}) {
-	return (
-		<div className='ml-3 mt-1 pl-3 border-l border-sidebar-border'>
-			<div className='px-1 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground'>Switch project</div>
-			<ProjectSelector
-				projects={projects}
-				currentProjectId={currentProjectId}
-				onChange={onChange}
-				triggerVariant='ghost'
-				triggerIcon={<Folder className='size-3.5 shrink-0' />}
-				triggerClassName={cn(
-					'w-full h-auto py-1.5 px-2 text-sm rounded-md',
-					'bg-sidebar-accent/40 hover:bg-sidebar-accent hover:text-foreground',
-				)}
-			/>
 		</div>
 	);
 }

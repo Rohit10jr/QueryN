@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
   useNavigate,
@@ -25,14 +24,12 @@ import { SidebarSettingsNav } from "./sidebar-settings-nav";
 import type { LucideIcon } from "lucide-react";
 import type { ChatListItem as ChatListItemType } from "@/queries/use-chat-list-query";
 import { Button } from "@/components/ui/button";
-import { getActiveProjectId, setActiveProjectId } from "@/lib/active-project";
 import { cn, hideIf } from "@/lib/utils";
 import { useChatListQuery } from "@/queries/use-chat-list-query";
 import { useSidebar } from "@/contexts/sidebar";
 import { useCommandMenuCallback } from "@/contexts/command-menu-callback";
 import { useSectionActivity } from "@/hooks/use-chat-activity";
 import QueryNLogo from "@/components/icons/queryn-logo-plain.svg";
-import { trpc } from "@/main";
 
 const normalizeDate = (v: Date | number | string): number =>
   v instanceof Date ? v.getTime() : Number(v);
@@ -40,7 +37,6 @@ const normalizeDate = (v: Date | number | string): number =>
 export function Sidebar() {
   const chats = useChatListQuery();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const matchRoute = useMatchRoute();
   const {
     isCollapsed,
@@ -50,11 +46,6 @@ export function Sidebar() {
     toggle: toggleSidebar,
   } = useSidebar();
   const { fire: openCommandMenu } = useCommandMenuCallback();
-  const project = useQuery(trpc.project.getCurrent.queryOptions());
-  const projects = useQuery(trpc.project.listForCurrentUser.queryOptions());
-  const config = useQuery(trpc.system.getPublicConfig.queryOptions());
-  const isAdmin = project.data?.userRole === "admin";
-  const isCloud = config.data?.naoMode === "cloud";
 
   const locationPath = useRouterState({ select: (s) => s.location.pathname });
   const isInSettings = matchRoute({ to: "/settings", fuzzy: true });
@@ -98,31 +89,6 @@ export function Sidebar() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleStartNewChat]);
-
-  useEffect(() => {
-    if (!project.data?.id) {
-      return;
-    }
-
-    if (getActiveProjectId() !== project.data.id) {
-      setActiveProjectId(project.data.id);
-    }
-  }, [project.data?.id]);
-
-  const handleProjectChange = useCallback(
-    async (projectId: string) => {
-      if (!project.data || projectId === project.data.id) {
-        return;
-      }
-
-      setActiveProjectId(projectId);
-      await queryClient.invalidateQueries();
-      if (isMobile) {
-        closeMobile();
-      }
-    },
-    [closeMobile, isMobile, project.data, queryClient],
-  );
 
   const sidebarContent = (
     <div
@@ -234,14 +200,7 @@ export function Sidebar() {
       </div>
 
       {isInSettings ? (
-        <SidebarSettingsNav
-          isCollapsed={effectiveIsCollapsed}
-          isAdmin={isAdmin}
-          isCloud={isCloud}
-          projects={projects.data ?? []}
-          currentProjectId={project.data?.id}
-          onProjectChange={handleProjectChange}
-        />
+        <SidebarSettingsNav isCollapsed={effectiveIsCollapsed} />
       ) : (
         <>
           <SidebarStarredSection isCollapsed={effectiveIsCollapsed} />
