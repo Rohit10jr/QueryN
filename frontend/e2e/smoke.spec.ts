@@ -1,0 +1,144 @@
+import { readFileSync } from 'node:fs';
+
+import { expect, test } from '@playwright/test';
+
+import { SHOTS, evidence } from './evidence';
+import { ids, mockApi, signIn, testUser } from './mock-api';
+
+test.describe('signed out', () => {
+	test('sign up leads to the check-your-email screen', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/signup');
+		await page.fill('[name=firstName]', testUser.first_name);
+		await page.fill('[name=lastName]', testUser.last_name);
+		await page.fill('[name=email]', testUser.email);
+		await page.fill('[name=password]', 'Test-Pass-0000!');
+		await page.fill('[name=confirmPassword]', 'Test-Pass-0000!');
+		await evidence(page, 'signup--anonymous');
+		await page.click('button[type=submit]');
+
+		await expect(page).toHaveURL(/\/verify-email-sent/);
+		await expect(page.getByText(testUser.email)).toBeVisible();
+		await evidence(page, 'verify-email-sent--anonymous');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('the emailed link verifies the address', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		const verify = page.waitForRequest((r) => r.url().endsWith('/api/email/verify/'));
+		await page.goto('/verify-email?uid=MQ&token=test-token');
+
+		expect((await verify).postDataJSON()).toEqual({ uid: 'MQ', token: 'test-token' });
+		await expect(page.getByText(/verified/i).first()).toBeVisible();
+		await evidence(page, 'verify-email--anonymous');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('log in lands on the home screen', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/login');
+		await page.fill('[name=email]', testUser.email);
+		await page.fill('[name=password]', 'Test-Pass-0000!');
+		await evidence(page, 'login--anonymous');
+		await page.click('button[type=submit]');
+
+		await expect(page).toHaveURL('/');
+		await expect(page.getByText(`${testUser.first_name} ${testUser.last_name}, what do you want to build?`)).toBeVisible();
+		await evidence(page, 'home--user');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('a protected page redirects to log in', async ({ page }) => {
+		await mockApi(page);
+		await page.goto('/connections');
+		await expect(page).toHaveURL(/\/login/);
+	});
+});
+
+test.describe('signed in', () => {
+	test.beforeEach(async ({ page }) => {
+		await signIn(page);
+	});
+
+	test('asking the SQL agent streams tool calls and an answer', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/');
+		await page.getByText('Select database').click();
+		await page.getByText('Netflix (sample)').first().click();
+		await page.locator('textarea').first().fill('How many titles are movies vs TV shows? Show a chart.');
+		const sent = page.waitForRequest((r) => r.url().endsWith('/api/sql-agent/'));
+		await page.keyboard.press('Enter');
+
+		expect((await sent).postDataJSON()).toMatchObject({
+			connection_id: ids.connectionId,
+			model: 'openai/gpt-oss-120b',
+		});
+		await expect(page).toHaveURL(`/${ids.threadId}`);
+		await expect(page.getByText('run_sql_query').first()).toBeVisible();
+		await expect(page.getByText(/6,131/).last()).toBeVisible();
+		await evidence(page, 'chat-answer--user');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('an existing chat reloads from history', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto(`/${ids.threadId}`);
+
+		await expect(page.getByText('How many titles are movies vs TV shows? Show a chart.')).toBeVisible();
+		await expect(page.getByText('get_table_schema').first()).toBeVisible();
+		await expect(page.getByText(/6,131/).last()).toBeVisible();
+		await expect(page.getByText('Movies vs TV Shows Count')).toBeVisible();
+		await evidence(page, 'chat-history--user');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('connections lists the sample database', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/connections');
+
+		await expect(page.getByRole('heading', { name: 'Database connections' })).toBeVisible();
+		await expect(page.getByText('Netflix (sample)')).toBeVisible();
+		await evidence(page, 'connections--user');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('a schema project shows its tables and diagram', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto(`/schema/${ids.schemaSlug}`);
+
+		// Tables tab is the default view.
+		await expect(page.getByText('members').first()).toBeVisible();
+		await evidence(page, 'schema-project--user');
+
+		await page.getByRole('button', { name: 'ER Diagram' }).click();
+		await expect(page.locator('.react-flow__node').first()).toBeVisible();
+		await evidence(page, 'schema-diagram--user');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('settings pages render', async ({ page }) => {
+		const unhandled = await mockApi(page);
+
+		await page.goto('/settings/account');
+		await expect(page.getByText(testUser.email).first()).toBeVisible();
+		await evidence(page, 'settings-account--user');
+
+		await page.goto('/settings/memory');
+		await expect(page).toHaveURL(/\/settings\/memory/);
+		await expect(page.locator('main, body').first()).toContainText(/memor/i);
+		await evidence(page, 'settings-memory--user');
+
+		await page.goto('/settings/usage');
+		await expect(page.locator('main, body').first()).toContainText(/4,719|4719/);
+		await evidence(page, 'settings-usage--user');
+		expect(unhandled).toEqual([]);
+	});
+});
+
+test('every evidence screenshot name is taken exactly once', () => {
+	const source = readFileSync(new URL(import.meta.url), 'utf8');
+	for (const shot of SHOTS) {
+		const uses = source.split(`evidence(page, '${shot}')`).length - 1;
+		expect(uses, shot).toBe(1);
+	}
+});

@@ -1,0 +1,35 @@
+import path from 'node:path';
+
+import type { Page } from '@playwright/test';
+
+/**
+ * Save a screenshot as `<screen>--<role>.png` when EVIDENCE_DIR is set, and do
+ * nothing otherwise. The same name twice would let one check overwrite
+ * another's picture, so every (screen, role) pair is claimed in SHOTS below
+ * and a pair that is not listed there is rejected.
+ */
+export const SHOTS = [
+	'signup--anonymous',
+	'verify-email-sent--anonymous',
+	'verify-email--anonymous',
+	'login--anonymous',
+	'home--user',
+	'chat-answer--user',
+	'chat-history--user',
+	'connections--user',
+	'schema-project--user',
+	'schema-diagram--user',
+	'settings-account--user',
+	'settings-memory--user',
+	'settings-usage--user',
+] as const;
+
+export type Shot = (typeof SHOTS)[number];
+
+export async function evidence(page: Page, shot: Shot): Promise<void> {
+	const dir = process.env.EVIDENCE_DIR;
+	if (!dir) {
+		return;
+	}
+	await page.screenshot({ path: path.resolve(dir, `${shot}.png`), animations: 'disabled' });
+}
