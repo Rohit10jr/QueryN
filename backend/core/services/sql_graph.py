@@ -64,7 +64,7 @@ def build_sql_agent(connection: Connection, secure_data: bool = False):
 
     # LLM with tools bound
     llm = ChatGroq(
-        model=os.getenv("SQL_AGENT_MODEL", "llama-3.3-70b-versatile"),
+        model=os.getenv("SQL_AGENT_MODEL", "openai/gpt-oss-120b"),
         api_key=os.getenv("GROQ_API_KEY"),
         temperature=0,
         max_retries=3,
