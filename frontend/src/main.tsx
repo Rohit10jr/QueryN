@@ -7,16 +7,11 @@ import { PostHogProvider } from './contexts/posthog.provider';
 import { ThemeProvider } from './contexts/theme.provider';
 import { routeTree } from './routeTree.gen';
 import reportWebVitals from './reportWebVitals';
-import type { UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
 
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {
 	interface Register {
 		router: typeof router;
-	}
-	interface HistoryState {
-		fromMessageSend?: boolean;
-		openStorySlug?: string;
 	}
 }
 
@@ -39,78 +34,6 @@ export const queryClient = new QueryClient({
 		},
 	},
 });
-
-// ─── tRPC stub ────────────────────────────────────────────────────────
-// nao's frontend was wired to a tRPC backend; we're swapping it for a Django
-// REST backend. To avoid 404s during the migration, every `trpc.X.Y` access
-// returns safe defaults: queries resolve to `null` instantly, mutations throw.
-// Replace specific procedures with real Django calls one at a time.
-
- 
-type AnyFn = (...args: any[]) => any;
-
-function makeStub(path: string[]): unknown {
-	const target: Record<string, AnyFn> = {
-		queryOptions: (..._args: unknown[]) => ({
-			queryKey: ['__stub__', ...path, ..._args],
-			 
-			queryFn: async (): Promise<any> => null,
-		}),
-		mutationOptions: (opts: Record<string, unknown> = {}) => ({
-			mutationFn: async () => {
-				throw new Error(`[trpc-stub] ${path.join('.')} not implemented on Django backend`);
-			},
-			...opts,
-		}),
-		queryKey: (..._args: unknown[]) => ['__stub__', ...path, ..._args],
-		infiniteQueryOptions: (..._args: unknown[]) => ({
-			queryKey: ['__stub__', ...path, ..._args],
-			 
-			queryFn: async (): Promise<any> => ({ items: [], nextCursor: null }),
-			initialPageParam: null,
-			getNextPageParam: () => null,
-		}),
-	};
-
-	return new Proxy(target, {
-		get(t, prop) {
-			if (typeof prop !== 'string') {
-				return (t as Record<string, unknown>)[prop as unknown as string];
-			}
-			if (prop in t) return t[prop];
-			return makeStub([...path, prop]);
-		},
-	});
-}
-
-// Recursive proxy type: every namespace access yields the same shape, so
-// `trpc.namespace.procedure.queryOptions()` stays callable at any depth.
-// We use `any` for TData so consumers don't have to cast `data?.x` at every site —
-// this is a stub; real type safety returns when each procedure gets a Django call.
- 
-interface TrpcStubProcedure {
-	queryOptions: (input?: unknown, opts?: unknown) => UseQueryOptions<any, Error, any>;
-	// Opts is typed as `Partial<UseMutationOptions>` so caller callbacks like
-	// `onError: (err) => ...` get their parameter inferred as `Error`.
-	mutationOptions: (opts?: Partial<UseMutationOptions<any, Error, any>>) => UseMutationOptions<any, Error, any>;
-	queryKey: (input?: unknown) => readonly unknown[];
-	infiniteQueryOptions: (input?: unknown, opts?: unknown) => UseQueryOptions<any, Error, any>;
-}
-type TrpcStubProxy = TrpcStubProcedure & { [key: string]: TrpcStubProxy };
- 
-
-/** Stub tRPC proxy. No HTTP requests fire. Replace per-procedure as Django endpoints come online. */
-export const trpc = makeStub([]) as TrpcStubProxy;
-
-/** Stub trpcClient — kept for any direct imports; throws on any call. */
-export const trpcClient = new Proxy(
-	{},
-	{
-		get() {
-			throw new Error('[trpc-stub] trpcClient is disabled — use Django REST endpoints instead');
-		},
-	},
-) as never;
 
 // Render the app
 const rootElement = document.getElementById('app')!;
