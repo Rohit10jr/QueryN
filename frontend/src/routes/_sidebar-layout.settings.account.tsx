@@ -1,12 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { UserRole } from "@nao/shared/types";
 
 import type { TeamMember } from "@/components/settings/team";
 import { EditMemberDialog } from "@/components/settings/team";
 import { signOut, updateProfile, useSession } from "@/lib/auth-client";
-import { SettingsVersionInfo } from "@/components/settings/version-info";
 import { useAuthRoute } from "@/hooks/use-auth-route";
 import { UserProfileCard } from "@/components/settings/profile-card";
 import { useLocalStorage } from "@/hooks/use-local-storage";
@@ -23,7 +22,6 @@ import {
   SettingsControlRow,
   SettingsToggleRow,
 } from "@/components/ui/settings-toggle-row";
-import { trpc } from "@/main";
 
 export const Route = createFileRoute("/_sidebar-layout/settings/account")({
   component: GeneralPage,
@@ -34,12 +32,10 @@ function GeneralPage() {
   const { data: session, refetch } = useSession();
   const user = session?.user;
   const queryClient = useQueryClient();
-  const project = useQuery(trpc.project.getCurrent.queryOptions());
   const [soundEnabled, setSoundEnabled] = useLocalStorage(
     soundNotificationStorage,
   );
 
-  const isAdmin = project.data?.userRole === "admin";
   const navigation = useAuthRoute();
 
   const [editOpen, setEditOpen] = useState(false);
@@ -53,7 +49,7 @@ function GeneralPage() {
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
-          role: project.data?.userRole ?? "user",
+          role: "user",
         }
       : null;
 
@@ -95,7 +91,7 @@ function GeneralPage() {
         open={editOpen}
         onOpenChange={setEditOpen}
         member={editMember}
-        isAdmin={isAdmin}
+        isAdmin={false}
         onSubmit={handleEdit}
       />
 
@@ -140,7 +136,6 @@ function GeneralPage() {
 
       <DangerZone />
 
-      {isAdmin && <SettingsVersionInfo />}
     </SettingsPageWrapper>
   );
 }
