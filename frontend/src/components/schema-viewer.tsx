@@ -139,7 +139,7 @@ export function SchemaViewer({ slug }: Props) {
 				</Panel>
 
 				{/*
-				Near-invisible resize handle (nao-stories style): generous 12px hit
+				Near-invisible resize handle: generous 12px hit
 				zone with no visible bar; a thin 1px rail fades in only on hover/drag.
 				*/}
 				<PanelResizeHandle
