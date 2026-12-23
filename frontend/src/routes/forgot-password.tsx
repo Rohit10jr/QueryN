@@ -3,14 +3,12 @@ import { useForm } from '@tanstack/react-form';
 import { useState } from 'react';
 import { requestPasswordReset } from '@/lib/auth-client';
 import { AuthForm, FormTextField } from '@/components/auth-form';
-import { useRedirectIfSmtpNotSetup } from '@/hooks/useRedirectIfSmtpNotSetup';
 
 export const Route = createFileRoute('/forgot-password')({
 	component: ForgotPassword,
 });
 
 function ForgotPassword() {
-	const isPending = useRedirectIfSmtpNotSetup();
 	const [submitted, setSubmitted] = useState(false);
 	const [serverError, setServerError] = useState<string | undefined>();
 
@@ -29,10 +27,6 @@ function ForgotPassword() {
 			}
 		},
 	});
-
-	if (isPending) {
-		return null;
-	}
 
 	if (submitted) {
 		return (
