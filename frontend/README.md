@@ -49,9 +49,20 @@ When `VITE_API_BASE_URL` is set, the backend must list the client's origin in it
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Type check (`tsc --noEmit`) and ESLint |
 | `npm run lint:fix` | ESLint with auto-fix |
+| `npm run test:e2e` | Browser smoke tests (Playwright, mocked API) |
 | `npm run format` | Format with Prettier |
 
-Run `npm run lint` and `npm run build` before opening a pull request; CI runs both.
+Run `npm run lint`, `npm run build` and `npm run test:e2e` before opening a pull request; CI runs all three.
+
+### Smoke tests
+
+`npm run test:e2e` starts the dev server and drives the main flows in Chromium: sign up, email verification, log in, a SQL agent question, chat history, connections, a schema project and the settings pages. Every `/api` request is answered from `e2e/fixtures/`, so no backend, database or API key is needed. The first run needs a browser: `npx playwright install chromium`.
+
+Set `EVIDENCE_DIR` to also save one screenshot per screen, named `<screen>--<role>.png`:
+
+```bash
+EVIDENCE_DIR=../docs/evidence/<work-item> npm run test:e2e
+```
 
 ## Project layout
 
@@ -60,6 +71,8 @@ frontend/
 ├── index.html
 ├── vite.config.ts          # plugins, path aliases, /api dev proxy
 ├── vercel.json             # SPA rewrite for client-side routing
+├── playwright.config.ts    # smoke test runner config
+├── e2e/                    # smoke tests, API mock and fixtures
 ├── public/                 # favicon and logo assets
 ├── shared/src/             # shared types and tool schemas (imported as @nao/shared)
 └── src/
