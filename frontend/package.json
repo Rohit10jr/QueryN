@@ -1,5 +1,5 @@
 {
-	"name": "@nao/frontend",
+	"name": "queryn-frontend",
 	"private": true,
 	"type": "module",
 	"scripts": {
