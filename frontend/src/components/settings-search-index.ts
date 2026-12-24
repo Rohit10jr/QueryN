@@ -5,8 +5,6 @@ export interface SettingsSearchEntry {
 	title: string;
 	description?: string;
 	keywords?: string[];
-	adminOnly?: boolean;
-	cloudHidden?: boolean;
 }
 
 export const settingsSearchIndex: SettingsSearchEntry[] = [
@@ -37,9 +35,17 @@ export const settingsSearchIndex: SettingsSearchEntry[] = [
 	{
 		page: '/settings/account',
 		pageLabel: 'Account',
+		section: 'Security',
+		title: 'Password',
+		description: 'Change the password used to sign in to your account.',
+		keywords: ['change password', 'security', 'credentials'],
+	},
+	{
+		page: '/settings/account',
+		pageLabel: 'Account',
 		title: 'Danger Zone',
-		description: 'Delete your account or perform other destructive actions.',
-		keywords: ['delete account', 'remove'],
+		description: 'Permanently delete all your non-starred conversations and schema projects.',
+		keywords: ['delete all', 'remove', 'clear history'],
 	},
 
 	// ── Usage & Costs ────────────────────────────────────────
