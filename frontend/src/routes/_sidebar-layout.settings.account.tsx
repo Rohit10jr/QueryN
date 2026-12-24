@@ -8,7 +8,7 @@ import { signOut, updateProfile, useSession } from "@/lib/auth-client";
 import { useAuthRoute } from "@/hooks/use-auth-route";
 import { UserProfileCard } from "@/components/settings/profile-card";
 import { useLocalStorage } from "@/hooks/use-local-storage";
-import { soundNotificationStorage } from "@/hooks/use-stream-end-sound";
+import { soundNotificationStorage } from "@/lib/stream-end-sound";
 import { ThemeSelector } from "@/components/settings/theme-selector";
 import { ChangePasswordDialog } from "@/components/settings/change-password-dialog";
 import { DangerZone } from "@/components/settings/danger-zone";
@@ -80,8 +80,6 @@ function GeneralPage() {
       />
 
       <SettingsCard title="General Settings" divide>
-        {/* Sound notification — commented out; revisit once we wire the audio
-            asset + permission flow. Uncomment to restore.
         <SettingsToggleRow
           id="sound-notification"
           label="Sound notification"
@@ -89,7 +87,6 @@ function GeneralPage() {
           checked={soundEnabled}
           onCheckedChange={setSoundEnabled}
         />
-        */}
         <SettingsControlRow
           label="Theme"
           description="Choose how Queryn looks."
