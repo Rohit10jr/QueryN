@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { AgentEvent, AgentErrorPayload } from '@/lib/django-stream';
 import type { ChatHistoryResponse, HistoryMessage, HistoryPart } from '@/queries/use-chat-history-query';
 import type { ListChatResponse } from '@/queries/use-chat-list-query';
+import { createStreamEndNotifier } from '@/lib/stream-end-sound';
 import {
 	streamSqlAgent,
 	cancelRun,
@@ -195,14 +196,19 @@ export function useChatStream({ threadId }: UseChatStreamOptions) {
 			const controller = new AbortController();
 			abortRef.current = controller;
 
+			const notifier = createStreamEndNotifier();
 			try {
 				await streamSqlAgent({
 					query: trimmed,
 					threadId,
 					model: opts?.model,
 					signal: controller.signal,
-					onEvent: handleEvent,
+					onEvent: (event) => {
+						notifier.observe(event);
+						handleEvent(event);
+					},
 				});
+				notifier.finish();
 			} catch (err) {
 				if (err instanceof ConcurrentRunError) {
 					setStreamError({

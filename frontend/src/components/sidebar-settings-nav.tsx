@@ -62,7 +62,6 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState('');
 
-
 	useEffect(() => {
 		const handleSlashKey = (e: KeyboardEvent) => {
 			if (e.key !== '/' || isCollapsed) {
@@ -80,8 +79,7 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 	}, [isCollapsed]);
 
 	const fuse = useMemo(() => {
-		const entries = settingsSearchIndex.filter((e) => !e.adminOnly);
-		return new Fuse(entries, {
+		return new Fuse(settingsSearchIndex, {
 			keys: [
 				{ name: 'title', weight: 0.4 },
 				{ name: 'pageLabel', weight: 0.25 },
@@ -114,9 +112,6 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 
 	return (
 		<div className={cn('flex flex-col gap-1', hideIf(isCollapsed))}>
-			{/* Settings search bar — commented out for now; settings are simple enough
-			    that a flat nav covers it. Restore the block below to re-enable. */}
-			{/*
 			<div className='px-2 pt-2'>
 				<div className='relative'>
 					<Search className='absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none' />
@@ -177,7 +172,6 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 					)}
 				</div>
 			) : (
-			*/}
 				<nav className='flex flex-col gap-1 px-2 pt-2'>
 					{settingsNavItems.map((item) => {
 						if (item.type === 'divider') {
@@ -211,9 +205,7 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 						);
 					})}
 				</nav>
-			{/*
 			)}
-			*/}
 		</div>
 	);
 }
