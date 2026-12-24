@@ -21,6 +21,8 @@ export const SHOTS = [
 	'schema-diagram--user',
 	'settings-account--user',
 	'edit-profile-dialog--user',
+	'settings-search-results--user',
+	'settings-search-empty--user',
 	'forgot-password--anonymous',
 	'reset-password--anonymous',
 	'settings-memory--user',

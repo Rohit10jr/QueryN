@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 import { SHOTS, evidence } from './evidence';
-import { ids, mockApi, signIn, testUser } from './mock-api';
+import { countSounds, failSqlAgent, ids, mockApi, signIn, testUser } from './mock-api';
+import type { Page } from '@playwright/test';
 
 test.describe('signed out', () => {
 	test('sign up leads to the check-your-email screen', async ({ page }) => {
@@ -93,6 +94,50 @@ test.describe('signed in', () => {
 		expect(unhandled).toEqual([]);
 	});
 
+	const askSqlAgent = async (page: Page) => {
+		await page.goto('/');
+		await page.getByText('Select database').click();
+		await page.getByText('Netflix (sample)').first().click();
+		await page.locator('textarea').first().fill('How many titles are movies vs TV shows?');
+		const answered = page.waitForResponse((r) => r.url().endsWith('/api/sql-agent/'));
+		await page.keyboard.press('Enter');
+		await answered;
+	};
+
+	test('a finished answer plays the notification sound once', async ({ page }) => {
+		await mockApi(page);
+		const sounds = await countSounds(page);
+		await askSqlAgent(page);
+
+		await expect(page.getByText(/6,131/).last()).toBeVisible();
+		await expect.poll(sounds).toBe(1);
+	});
+
+	test('no sound plays when the setting is off', async ({ page }) => {
+		await mockApi(page);
+		const sounds = await countSounds(page);
+
+		await page.goto('/settings/account');
+		const toggle = page.locator('#sound-notification');
+		await expect(toggle).toBeChecked();
+		await toggle.click();
+		await expect(toggle).not.toBeChecked();
+
+		await askSqlAgent(page);
+		await expect(page.getByText(/6,131/).last()).toBeVisible();
+		expect(await sounds()).toBe(0);
+	});
+
+	test('no sound plays when the run fails', async ({ page }) => {
+		await mockApi(page);
+		await failSqlAgent(page);
+		const sounds = await countSounds(page);
+		await askSqlAgent(page);
+
+		await expect(page.getByText('The model is unavailable.')).toBeVisible();
+		expect(await sounds()).toBe(0);
+	});
+
 	test('an existing chat reloads from history', async ({ page }) => {
 		const unhandled = await mockApi(page);
 		await page.goto(`/${ids.threadId}`);
@@ -146,6 +191,31 @@ test.describe('signed in', () => {
 
 		expect((await saved).postDataJSON()).toEqual({ first_name: testUser.first_name, last_name: 'Tester' });
 		await expect(dialog).toBeHidden();
+		expect(unhandled).toEqual([]);
+	});
+
+	test('settings search finds a setting and opens its page', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/settings/usage');
+		const search = page.getByPlaceholder('Search settings...');
+
+		await expect(search).toBeVisible();
+		await page.keyboard.press('/');
+		await expect(search).toBeFocused();
+
+		await search.fill('dark mode');
+		await expect(page.getByRole('link', { name: /Theme/ })).toBeVisible();
+		await evidence(page, 'settings-search-results--user');
+
+		await search.fill('zzzz');
+		await expect(page.getByText('No results found')).toBeVisible();
+		await evidence(page, 'settings-search-empty--user');
+
+		await search.fill('sound');
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(/\/settings\/account/);
+		await expect(search).toHaveValue('');
+		await expect(page.getByText('Sound notification')).toBeVisible();
 		expect(unhandled).toEqual([]);
 	});
 

@@ -94,3 +94,55 @@ export async function signIn(page: Page): Promise<void> {
 		localStorage.setItem('auth.refresh', 'test-refresh-token');
 	});
 }
+
+/**
+ * Replace the browser's audio output with a counter, so a test can assert how
+ * many notification sounds were started without producing any audio.
+ */
+export async function countSounds(page: Page): Promise<() => Promise<number>> {
+	await page.addInitScript(() => {
+		const state = window as unknown as { __sounds: number };
+		state.__sounds = 0;
+		const node = () => ({
+			connect() {},
+			start() {},
+			stop() {},
+			type: 'sine',
+			frequency: { value: 0 },
+			gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+		});
+		class FakeAudioContext {
+			currentTime = 0;
+			destination = {};
+			constructor() {
+				state.__sounds += 1;
+			}
+			createOscillator = node;
+			createGain = node;
+			close() {}
+		}
+		(window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+	});
+	return () => page.evaluate(() => (window as unknown as { __sounds: number }).__sounds);
+}
+
+/** Make the next SQL agent run fail with an error event instead of an answer. */
+export async function failSqlAgent(page: Page): Promise<void> {
+	await page.route('**/api/sql-agent/', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'text/event-stream',
+			body: sseBody([
+				{
+					type: 'error',
+					code: 'INTERNAL',
+					message: 'The model is unavailable.',
+					retryable: true,
+					retry_after_seconds: null,
+					run_id: null,
+					node: null,
+				},
+			]),
+		}),
+	);
+}
