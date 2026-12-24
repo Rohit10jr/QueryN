@@ -20,6 +20,13 @@ class ChatTitleSchema(BaseModel):
     title: str = Field(description="A short, descriptive title for the conversation")
 
 
+# Same Groq model the agents use. It is a reasoning model, so the token budget
+# must cover its reasoning as well as the title itself: with a budget sized for
+# the title alone it runs out before emitting the structured output and Groq
+# rejects the call.
+TITLE_MODEL = "openai/gpt-oss-120b"
+TITLE_MAX_TOKENS = 300
+
 _title_llm = None
 
 
@@ -28,9 +35,10 @@ def _get_title_model():
     global _title_llm
     if _title_llm is None:
         llm = ChatGroq(
-            model="llama-3.3-70b-versatile",
+            model=TITLE_MODEL,
             temperature=0,
-            max_tokens=50,
+            max_tokens=TITLE_MAX_TOKENS,
+            reasoning_effort="low",
             api_key=os.getenv("GROQ_API_KEY"),
             max_retries=2,
         )
