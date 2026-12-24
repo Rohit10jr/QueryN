@@ -2,6 +2,8 @@ services:
   - type: web
     name: django-sqlagent-backend
     env: python
+    # The Django project lives in backend/; build and start commands run there.
+    rootDir: backend
     plan: free
     buildCommand: "pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py collectstatic --noinput"
     startCommand: "gunicorn agent.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120"

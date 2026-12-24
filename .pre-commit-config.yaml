@@ -1,10 +1,15 @@
 # Pre-commit hooks — run automatically on `git commit`. Bypass with
 # `git commit --no-verify` in emergencies (don't make this a habit).
 #
-# First-time setup on a fresh clone:
-#   uv pip install -r requirements-dev.txt
+# First-time setup on a fresh clone (from the repository root):
+#   pip install pre-commit            # or: cd backend && uv sync
 #   pre-commit install
 #   pre-commit run --all-files        # baseline run, may auto-fix things
+#
+# This file must sit at the repository root — pre-commit only reads it there.
+# The hooks below cover the backend only; the frontend is linted with
+# `npm run lint` from frontend/.
+files: ^backend/
 
 repos:
   # ── Ruff: lint + format (replaces flake8 + black + isort) ────────────────
@@ -23,9 +28,9 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^requirements.*\.txt$
+        exclude: ^backend/requirements.*\.txt$
       - id: end-of-file-fixer
-        exclude: ^requirements.*\.txt$
+        exclude: ^backend/requirements.*\.txt$
       - id: check-yaml
         # Compose's `!reset` / `!override` tags would trip the default parser.
         args: [--unsafe]
@@ -36,7 +41,7 @@ repos:
         args: [--maxkb=2000]     # warn if >2 MB committed (samples/*.sqlite3 are fine)
       - id: mixed-line-ending
         args: [--fix=lf]         # normalize CRLF → LF on commit (Windows dev safety)
-        exclude: ^requirements.*\.txt$
+        exclude: ^backend/requirements.*\.txt$
 
   # ── Secret scanner — blocks accidentally committed API keys ─────────────
   - repo: https://github.com/Yelp/detect-secrets
@@ -48,7 +53,7 @@ repos:
         # known/false-positive ones stay whitelisted in .secrets.baseline.
         exclude: |
           (?x)^(
-            \.venv/.*|
+            backend/\.venv/.*|
             .*\.lock|
             .*\.sqlite3|
             .*\.min\.js

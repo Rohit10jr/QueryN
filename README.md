@@ -44,4 +44,4 @@ The client runs at `http://localhost:3000` and proxies `/api` to the backend on 
 
 ## License
 
-[Apache License 2.0](backend/LICENSE)
+[Apache License 2.0](LICENSE)

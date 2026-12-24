@@ -38,8 +38,8 @@ Both agents stream tokens, tool calls, and results to the frontend over SSE. The
 ### 1. Clone and create a venv
 
 ```powershell
-git clone https://github.com/Rohit10jr/agent-sql-schema.git
-cd agent-sql-schema/backend
+git clone https://github.com/Rohit10jr/QueryN.git
+cd QueryN/backend
 python -m venv .venv
 .\.venv\Scripts\activate
 ```
@@ -171,7 +171,6 @@ backend/
 ├── samples/
 │   └── netflix.sqlite3       # Sample DB attached to every new user
 ├── requirements.txt
-├── render.yaml               # Render Blueprint
 └── .python-version           # 3.12
 ```
 
@@ -263,8 +262,8 @@ Frontend devs collaborating on this project don't need to install Python, Postgr
 
 ```powershell
 # 1. Clone
-git clone https://github.com/Rohit10jr/agent-sql-schema.git
-cd agent-sql-schema/backend
+git clone https://github.com/Rohit10jr/QueryN.git
+cd QueryN/backend
 
 # 2. Copy the env template and paste in your API keys
 cp .env.docker.example .env.docker
@@ -323,14 +322,14 @@ Restart the container after changing: `docker compose up -d --force-recreate bac
 
 ## Deployment (Render)
 
-The repo includes a `render.yaml` Blueprint. To deploy:
+The repository root includes a `render.yaml` Blueprint with `rootDir: backend`. To deploy:
 
 1. **Provision Postgres**: create a new Render PostgreSQL instance.
 2. **Enable pgvector** — in the database's web shell:
    ```sql
    CREATE EXTENSION IF NOT EXISTS vector;
    ```
-3. **Create the Web Service**: point it at the repo. If using Blueprint, Render reads `render.yaml` and wires the DB automatically.
+3. **Create the Web Service**: point it at the repo and set **Root Directory** to `backend`. If using Blueprint, Render reads `render.yaml` and wires the DB and root directory automatically.
 4. **Set env vars** on the web service (see the table above — at minimum: `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS`, `GROQ_API_KEY`, `GEMINI_API_KEY`, optional admin + CORS).
 5. **Build command**:
    ```
@@ -397,4 +396,4 @@ python manage.py create_admin    # reads ADMIN_* env vars
 
 ## License
 
-Licensed under the [Apache License 2.0](./LICENSE).
+Licensed under the [Apache License 2.0](../LICENSE).

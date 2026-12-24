@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Database, Plus, Pencil, Trash2, RefreshCw, Sparkles } from 'lucide-react';
+import type { Connection } from '@/lib/connections';
 import { Button } from '@/components/ui/button';
 import { ConnectionFormDialog } from '@/components/connection-form-dialog';
 import {
@@ -14,7 +15,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { connectionsApi, type Connection } from '@/lib/connections';
+import { connectionsApi  } from '@/lib/connections';
 
 export const Route = createFileRoute('/_sidebar-layout/connections')({
 	component: ConnectionsPage,

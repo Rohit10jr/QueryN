@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, Database, Wrench } from 'lucide-react';
-import { useChatStream } from '@/queries/use-chat-stream';
 import type { HistoryPart, HistoryMessage } from '@/queries/use-chat-history-query';
+import { useChatStream } from '@/queries/use-chat-stream';
 import { Spinner } from '@/components/ui/spinner';
 import { ChatComposer } from '@/components/chat-composer';
 import { ChartRenderer } from '@/components/chart-renderer';

@@ -24,13 +24,13 @@ import {
 } from './ui/alert-dialog';
 import type { ComponentProps } from 'react';
 
-import type { ChatListItem } from '@/queries/use-chat-list-query';
+import type { ChatListItem, ListChatResponse } from '@/queries/use-chat-list-query';
+import { CHAT_LIST_QUERY_KEY } from '@/queries/use-chat-list-query';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useTimeAgo } from '@/hooks/use-time-ago';
 import { useChatActivity } from '@/hooks/use-chat-activity';
 import { api, ApiError } from '@/lib/api';
-import { CHAT_LIST_QUERY_KEY, type ListChatResponse } from '@/queries/use-chat-list-query';
 
 export interface Props extends Omit<ComponentProps<'div'>, 'children'> {
 	chat: ChatListItem;

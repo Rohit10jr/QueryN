@@ -12,7 +12,8 @@ import {
 } from 'recharts';
 import type { TooltipProps } from 'recharts';
 
-import { useUsageQuery, type UsageGranularity, type UsageBucket } from '@/queries/use-usage-query';
+import type { UsageGranularity, UsageBucket } from '@/queries/use-usage-query';
+import { useUsageQuery   } from '@/queries/use-usage-query';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 

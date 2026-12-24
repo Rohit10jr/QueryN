@@ -13,8 +13,6 @@ import {
 	MarkerType,
 	Position,
 	ReactFlow,
-	type Edge,
-	type Node,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
@@ -29,10 +27,10 @@ import {
 	X,
 } from 'lucide-react';
 import Editor from '@monaco-editor/react';
+import type { Edge, Node } from '@xyflow/react';
 
+import type { SqlDialect, SqlVariantResponse } from '@/queries/use-schema-list-query';
 import {
-	type SqlDialect,
-	type SqlVariantResponse,
 	useSchemaProjectQuery,
 	useSchemaSqlEditMutation,
 	useSchemaVariantMutation,

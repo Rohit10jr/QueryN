@@ -7,7 +7,7 @@ import type { Updater } from '@tanstack/react-query';
  * Kept loose so the stubbed `trpc` proxy satisfies it without fancy inference.
  */
 type TrpcQueryProcedure = {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	 
 	queryKey: (...args: any[]) => readonly unknown[];
 };
 
@@ -19,7 +19,7 @@ type TrpcQueryProcedure = {
  *                     avoids circular-dependency issues at module load time.
  */
 export function createQuerySetter<TProcedure extends TrpcQueryProcedure>(getProcedure: () => TProcedure) {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	 
 	type SetterFn = (...args: any[]) => void;
 
 	return (): SetterFn => {
@@ -30,10 +30,10 @@ export function createQuerySetter<TProcedure extends TrpcQueryProcedure>(getProc
 				const procedure = getProcedure();
 				if (args.length === 2) {
 					const [input, updater] = args;
-					queryClient.setQueryData(procedure.queryKey(input), updater as Updater<unknown, unknown>);
+					queryClient.setQueryData(procedure.queryKey(input), updater);
 				} else {
 					const [updater] = args;
-					queryClient.setQueryData(procedure.queryKey(), updater as Updater<unknown, unknown>);
+					queryClient.setQueryData(procedure.queryKey(), updater);
 				}
 			},
 			[queryClient],

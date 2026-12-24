@@ -11,23 +11,19 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 
+import type { AgentEvent, AgentErrorPayload } from '@/lib/django-stream';
+import type { ChatHistoryResponse, HistoryMessage, HistoryPart } from '@/queries/use-chat-history-query';
+import type { ListChatResponse, ChatListItem } from '@/queries/use-chat-list-query';
 import {
 	streamSqlAgent,
 	cancelRun,
 	ConcurrentRunError,
-	type AgentEvent,
-	type AgentErrorPayload,
 } from '@/lib/django-stream';
 import {
 	chatHistoryQueryKey,
-	type ChatHistoryResponse,
-	type HistoryMessage,
-	type HistoryPart,
 } from '@/queries/use-chat-history-query';
 import {
 	CHAT_LIST_QUERY_KEY,
-	type ListChatResponse,
-	type ChatListItem,
 } from '@/queries/use-chat-list-query';
 import { chatActivityStore } from '@/stores/chat-activity';
 
@@ -217,7 +213,7 @@ export function useNewChatStream() {
 					break;
 			}
 		},
-		[qc, navigate, commitNavigation],
+		[qc, commitNavigation],
 	);
 
 	const sendMessage = useCallback(

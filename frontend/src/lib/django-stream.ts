@@ -111,7 +111,7 @@ async function consumeSse<E>(
 	if (res.status === 409) {
 		// Backend run_registry rejected: another run is in flight on this thread.
 		// Body carries the existing run_id so the caller can cancel-and-retry.
-		const body = await res.json().catch(() => ({}) as { run_id?: string });
+		const body = await res.json().catch(() => ({}));
 		throw new ConcurrentRunError(body.run_id ?? '');
 	}
 	if (!res.ok) {

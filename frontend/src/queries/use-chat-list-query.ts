@@ -58,6 +58,6 @@ export const useSetChatList = () => {
 			| ListChatResponse
 			| ((prev: ListChatResponse | undefined) => ListChatResponse | undefined),
 	) => {
-		qc.setQueryData<ListChatResponse>(CHAT_LIST_QUERY_KEY, updater as never);
+		qc.setQueryData<ListChatResponse>(CHAT_LIST_QUERY_KEY, updater);
 	};
 };

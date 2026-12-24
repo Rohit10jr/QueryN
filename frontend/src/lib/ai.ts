@@ -133,7 +133,7 @@ export const isPartGroupable = (part: UIMessagePart): part is GroupablePart => {
 	}
 	if (isToolUIPart(part)) {
 		const toolName = getToolName(part);
-		return !NON_COLLAPSIBLE_TOOLS.includes(toolName as StaticToolName);
+		return !NON_COLLAPSIBLE_TOOLS.includes(toolName);
 	}
 	return false;
 };

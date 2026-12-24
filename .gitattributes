@@ -1,25 +1,29 @@
-# Default — auto-detect text vs binary, normalize line endings to LF in repo
+# Auto-detect text files and store them with LF line endings.
 * text=auto eol=lf
 
 # ── Source code ────────────────────────────────────────────────────
+*.py        text eol=lf
 *.ts        text eol=lf
 *.tsx       text eol=lf
 *.js        text eol=lf
 *.jsx       text eol=lf
 *.mjs       text eol=lf
 *.cjs       text eol=lf
-*.json      text eol=lf
 *.html      text eol=lf
 *.css       text eol=lf
 *.scss      text eol=lf
-*.md        text eol=lf
 *.svg       text eol=lf
 
-# ── Config / data ──────────────────────────────────────────────────
-*.yml       text eol=lf
-*.yaml      text eol=lf
+# ── Config / data / docs ───────────────────────────────────────────
+*.json      text eol=lf
 *.toml      text eol=lf
+*.yaml      text eol=lf
+*.yml       text eol=lf
 *.xml       text eol=lf
+*.ini       text eol=lf
+*.cfg       text eol=lf
+*.txt       text eol=lf
+*.md        text eol=lf
 .gitignore  text eol=lf
 .gitattributes text eol=lf
 .editorconfig  text eol=lf
@@ -27,11 +31,11 @@
 .eslintrc*     text eol=lf
 .env*       text eol=lf
 
-# ── Shell / scripts ────────────────────────────────────────────────
+# ── Shell scripts ──────────────────────────────────────────────────
 *.sh        text eol=lf
 *.bash      text eol=lf
 
-# ── Windows-only — keep CRLF ───────────────────────────────────────
+# ── Windows-only scripts — keep CRLF ───────────────────────────────
 *.bat       text eol=crlf
 *.cmd       text eol=crlf
 *.ps1       text eol=crlf
@@ -56,8 +60,12 @@
 *.gz        binary
 *.tar       binary
 *.7z        binary
+*.sqlite    binary
+*.sqlite3   binary
+*.db        binary
+*.pyc       binary
 
-# ── Linguist hints (suppress generated files from GitHub diffs) ────
-src/routeTree.gen.ts linguist-generated=true
-package-lock.json    linguist-generated=true
-shared/package-lock.json linguist-generated=true
+# ── Linguist hints (collapse generated files in GitHub diffs) ──────
+frontend/src/routeTree.gen.ts      linguist-generated=true
+frontend/package-lock.json         linguist-generated=true
+frontend/shared/package-lock.json  linguist-generated=true

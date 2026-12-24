@@ -18,22 +18,20 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 
+import type { LiveTurn, SchemaStreamState } from '@/stores/schema-stream-store';
+import type { SchemaAgentEvent } from '@/lib/django-stream';
+import type { SchemaHistoryTurn, SchemaProjectDetail, SchemaProjectListItem } from '@/queries/use-schema-list-query';
 import {
 	streamSchemaAgent,
 	cancelRun,
 	ConcurrentRunError,
-	type SchemaAgentEvent,
 } from '@/lib/django-stream';
 import {
 	SCHEMA_LIST_QUERY_KEY,
-	type SchemaHistoryTurn,
-	type SchemaProjectDetail,
-	type SchemaProjectListItem,
 	schemaProjectQueryKey,
 } from '@/queries/use-schema-list-query';
 import { chatActivityStore } from '@/stores/chat-activity';
 import { schemaStreamStore } from '@/stores/schema-stream-store';
-import type { LiveTurn, SchemaStreamState } from '@/stores/schema-stream-store';
 
 // Re-export so existing consumers don't need to update their imports.
 export type { LiveTurn, SchemaStreamState };

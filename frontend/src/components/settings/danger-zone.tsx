@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import type { ListChatResponse } from '@/queries/use-chat-list-query';
+import type { SchemaProjectListItem } from '@/queries/use-schema-list-query';
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -15,10 +17,9 @@ import { Button } from '@/components/ui/button';
 import { SettingsCard } from '@/components/ui/settings-card';
 import { Spinner } from '@/components/ui/spinner';
 import { api, ApiError } from '@/lib/api';
-import { CHAT_LIST_QUERY_KEY, type ListChatResponse } from '@/queries/use-chat-list-query';
+import { CHAT_LIST_QUERY_KEY  } from '@/queries/use-chat-list-query';
 import {
 	SCHEMA_LIST_QUERY_KEY,
-	type SchemaProjectListItem,
 } from '@/queries/use-schema-list-query';
 
 export function DangerZone() {

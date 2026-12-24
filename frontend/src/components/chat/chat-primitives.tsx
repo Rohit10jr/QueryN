@@ -3,10 +3,10 @@
 // plain-text bubble, and the thinking indicator. Page-specific rendering
 // (SQL tool-call/result parts, schema turns) composes from these.
 
-import type { ReactNode } from 'react';
 import { Bot, User } from 'lucide-react';
 
 import { MarkdownText } from './markdown-text';
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export type ChatRole = 'user' | 'assistant';
