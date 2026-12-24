@@ -334,9 +334,7 @@ def generate_chart(
 # here to expose it; remove and it disappears from the picker.
 SUPPORTED_MODELS = (
     "openai/gpt-oss-120b",
-    "groq/compound",
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "qwen/qwen3-32b",
+    "qwen/qwen3.8-27b",
 )
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 
