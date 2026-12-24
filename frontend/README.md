@@ -74,7 +74,7 @@ frontend/
 ├── playwright.config.ts    # smoke test runner config
 ├── e2e/                    # smoke tests, API mock and fixtures
 ├── public/                 # favicon and logo assets
-├── shared/src/             # shared types and tool schemas (imported as @nao/shared)
+├── shared/src/             # shared types (imported as @nao/shared/types)
 └── src/
     ├── main.tsx            # app entry: router, query client, providers
     ├── routes/             # file-based routes (login, signup, chat, schema, settings…)

@@ -3,13 +3,8 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts",
-		"./date": "./src/date.ts",
 		"./types": "./src/types.ts",
-		"./posthog": "./src/posthog.ts",
-		"./tools": "./src/tools/index.ts",
-		"./story-segments": "./src/story-segments.ts",
-		"./story-table-utils": "./src/story-table-utils.ts"
+		"./posthog": "./src/posthog.ts"
 	},
 	"scripts": {
 		"test": "vitest run",

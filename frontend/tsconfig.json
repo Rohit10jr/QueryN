@@ -22,7 +22,6 @@
 		"paths": {
 			"@/*": ["./src/*"],
 
-			"@nao/shared": ["./shared/src/index.ts"],
 			"@nao/shared/*": ["./shared/src/*"]
 		}
 	}
