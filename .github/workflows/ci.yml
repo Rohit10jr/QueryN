@@ -172,9 +172,10 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
 
   # ── Frontend job ──────────────────────────────────────────────────────────
-  # Type check + ESLint, then a production build.
+  # Type check + ESLint, a production build, then browser smoke tests. The
+  # smoke tests answer every /api call from fixtures, so no backend is started.
   frontend:
-    name: Frontend (lint + build)
+    name: Frontend (lint + build + smoke)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -200,3 +201,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke tests (Playwright)
+        run: npm run test:e2e

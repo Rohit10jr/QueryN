@@ -1,0 +1,90 @@
+{
+ "thread_id": "11111111111141118111111111111111",
+ "messages": [
+  {
+   "id": "0208bdc3-6d60-4eeb-b39a-a90630bcf74b",
+   "role": "user",
+   "parts": [
+    {
+     "type": "text",
+     "text": "How many titles are movies vs TV shows? Show a chart."
+    }
+   ],
+   "usage": null,
+   "created_at": null
+  },
+  {
+   "id": "lc_run--01a2a1c0-589a-75e3-b48a-0d66e0fa2fd4",
+   "role": "assistant",
+   "parts": [
+    {
+     "type": "reasoning",
+     "text": "We need to answer: count of titles that are movies vs TV shows. Need to see tables."
+    },
+    {
+     "type": "tool-call",
+     "tool_call_id": "fc_865e38aa-d2c6-4546-a626-279cc7484f50",
+     "tool_name": "list_tables",
+     "args": {}
+    },
+    {
+     "type": "tool-result",
+     "tool_call_id": "fc_865e38aa-d2c6-4546-a626-279cc7484f50",
+     "tool_name": "list_tables",
+     "content": "netflix_shows"
+    },
+    {
+     "type": "reasoning",
+     "text": "We have one table: netflix_shows. Need schema."
+    },
+    {
+     "type": "tool-call",
+     "tool_call_id": "fc_c5e42c05-3529-4732-9e59-8c012c3927b4",
+     "tool_name": "get_table_schema",
+     "args": {
+      "table_names": "netflix_shows"
+     }
+    },
+    {
+     "type": "tool-result",
+     "tool_call_id": "fc_c5e42c05-3529-4732-9e59-8c012c3927b4",
+     "tool_name": "get_table_schema",
+     "content": "CREATE TABLE netflix_shows (show_id TEXT NOT NULL, type TEXT, title TEXT, release_year INTEGER)"
+    },
+    {
+     "type": "reasoning",
+     "text": "We need count of titles by type (Movie vs TV Show). Provide chart. Need to run query returning two columns: type and count. Use for_chart=True. Limit not needed because aggregated. Let's run query."
+    },
+    {
+     "type": "tool-call",
+     "tool_call_id": "fc_5bef163d-57fe-4b8c-84b3-6c958a9b77fa",
+     "tool_name": "run_sql_query",
+     "args": {
+      "chart_type": "bar",
+      "for_chart": true,
+      "query": "SELECT type AS category, COUNT(*) AS count FROM netflix_shows GROUP BY type ORDER BY count DESC;"
+     }
+    },
+    {
+     "type": "tool-result",
+     "tool_call_id": "fc_5bef163d-57fe-4b8c-84b3-6c958a9b77fa",
+     "tool_name": "run_sql_query",
+     "content": "Columns: ['category', 'count']\nRows (first 2 of 2):\n[['Movie', 6131], ['TV Show', 2676]]"
+    },
+    {
+     "type": "text",
+     "text": "The dataset contains\u202f6,131\u202fmovies and\u202f2,676\u202fTV shows. The bar chart shows \u201cMovie\u201d with a much higher count than \u201cTV Show.\u201d"
+    }
+   ],
+   "usage": {
+    "input_tokens": 1391,
+    "output_tokens": 39,
+    "total_tokens": 1430,
+    "input_token_details": {
+     "cache_read": 1280
+    }
+   },
+   "created_at": null
+  }
+ ]
+}

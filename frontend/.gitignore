@@ -96,3 +96,7 @@ src/components/icons/unused/
 *.pid
 *.seed
 *.pid.lock
+
+# ── Playwright ─────────────────────────────────────────────────────
+test-results/
+playwright-report/

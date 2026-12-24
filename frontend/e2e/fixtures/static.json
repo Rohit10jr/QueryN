@@ -1,0 +1,65 @@
+{
+ "user": {
+  "id": 1,
+  "email": "test.user@example.com",
+  "first_name": "Test",
+  "last_name": "User"
+ },
+ "connections": {
+  "data": [
+   {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "name": "Netflix (sample)",
+    "dsn": "sqlite:////app/samples/netflix.sqlite3",
+    "database": "netflix",
+    "type": "sqlite",
+    "dialect": "sqlite",
+    "is_sample": true,
+    "options": {},
+    "created_at": "2026-01-01T00:00:00Z"
+   }
+  ]
+ },
+ "threads": [
+  {
+   "thread_id": "11111111111141118111111111111111",
+   "title": "Movies vs TV Shows Count",
+   "is_starred": false,
+   "created_at": "2026-01-01T00:00:00Z"
+  }
+ ],
+ "schemaProjects": [
+  {
+   "id": 1,
+   "name": "Simple Library Schema Design",
+   "slug": "33333333333343338333333333333333",
+   "description": "Tracks books and members for a small library",
+   "is_starred": false,
+   "created_at": "2026-01-01T00:00:00Z",
+   "updated_at": "2026-01-01T00:00:00Z"
+  }
+ ],
+ "memories": {
+  "memories": []
+ },
+ "usage": {
+  "granularity": "day",
+  "buckets": [
+   {
+    "bucket": "2026-01-01",
+    "input_tokens": 4465,
+    "output_tokens": 254,
+    "reasoning_tokens": 87,
+    "total_tokens": 4719
+   }
+  ],
+  "total_used": 4719,
+  "quota": 1000000,
+  "percent_used": 0.47
+ },
+ "ids": {
+  "threadId": "11111111111141118111111111111111",
+  "connectionId": "22222222-2222-4222-8222-222222222222",
+  "schemaSlug": "33333333333343338333333333333333"
+ }
+}

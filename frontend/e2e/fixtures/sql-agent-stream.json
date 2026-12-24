@@ -1,0 +1,211 @@
+[
+ {
+  "type": "thread_created",
+  "thread_id": "11111111111141118111111111111111",
+  "connection_id": "22222222-2222-4222-8222-222222222222"
+ },
+ {
+  "type": "run_started",
+  "run_id": "44444444444444444444444444444444"
+ },
+ {
+  "type": "token",
+  "kind": "reasoning",
+  "node": "agent",
+  "text": "List the tables, then count titles by type."
+ },
+ {
+  "type": "tool_start",
+  "name": "list_tables",
+  "args": {}
+ },
+ {
+  "type": "tool_result",
+  "name": "list_tables",
+  "content": "netflix_shows"
+ },
+ {
+  "type": "tool_start",
+  "name": "get_table_schema",
+  "args": {
+   "table_names": "netflix_shows"
+  }
+ },
+ {
+  "type": "tool_result",
+  "name": "get_table_schema",
+  "content": "CREATE TABLE netflix_shows (show_id TEXT NOT NULL, type TEXT, title TEXT, release_year INTEGER)"
+ },
+ {
+  "type": "tool_start",
+  "name": "run_sql_query",
+  "args": {
+   "chart_type": "bar",
+   "for_chart": true,
+   "query": "SELECT type AS category, COUNT(*) AS count FROM netflix_shows GROUP BY type ORDER BY count DESC;"
+  }
+ },
+ {
+  "type": "result",
+  "result_type": "SQL_QUERY_STRING",
+  "result_id": "909f0b99-d883-476d-888a-2cc96b3dfc8e",
+  "content": {
+   "sql": "SELECT type AS category, COUNT(*) AS count FROM netflix_shows GROUP BY type ORDER BY count DESC;",
+   "for_chart": true
+  }
+ },
+ {
+  "type": "tool_result",
+  "name": "run_sql_query",
+  "content": "Columns: ['category', 'count']\nRows (first 2 of 2):\n[['Movie', 6131], ['TV Show', 2676]]"
+ },
+ {
+  "type": "result",
+  "result_type": "SQL_QUERY_RUN_RESULT",
+  "result_id": "691c3943-a0e4-4440-90ab-3e18d4843011",
+  "content": {
+   "raw": "Columns: ['category', 'count']\nRows (first 2 of 2):\n[['Movie', 6131], ['TV Show', 2676]]"
+  }
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "The "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "dataset "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "contains\u202f"
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "6,131\u202f"
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "movies "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "and\u202f"
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "2,676\u202f"
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "TV "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "shows. "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "The "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "bar "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "chart "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "shows "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "\u201cMovie\u201d "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "with "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "a "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "much "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "higher "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "count "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "than "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "\u201cTV "
+ },
+ {
+  "type": "token",
+  "kind": "text",
+  "node": "agent",
+  "text": "Show.\u201d"
+ },
+ {
+  "type": "done",
+  "text": "The dataset contains\u202f6,131\u202fmovies and\u202f2,676\u202fTV shows. The bar chart shows \u201cMovie\u201d with a much higher count than \u201cTV Show.\u201d"
+ },
+ {
+  "type": "title",
+  "thread_id": "11111111111141118111111111111111",
+  "title": "Movies vs TV Shows Count"
+ }
+]
