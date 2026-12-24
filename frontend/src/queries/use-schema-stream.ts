@@ -21,6 +21,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { LiveTurn, SchemaStreamState } from '@/stores/schema-stream-store';
 import type { SchemaAgentEvent } from '@/lib/django-stream';
 import type { SchemaHistoryTurn, SchemaProjectDetail, SchemaProjectListItem } from '@/queries/use-schema-list-query';
+import { createStreamEndNotifier } from '@/lib/stream-end-sound';
 import {
 	streamSchemaAgent,
 	cancelRun,
@@ -197,14 +198,19 @@ export function useSchemaStream({ slug }: UseSchemaStreamOptions = {}) {
 			const controller = new AbortController();
 			abortRef.current = controller;
 
+			const notifier = createStreamEndNotifier();
 			try {
 				await streamSchemaAgent({
 					query: trimmed,
 					slug,
 					model,
 					signal: controller.signal,
-					onEvent: handleEvent,
+					onEvent: (event) => {
+						notifier.observe(event);
+						handleEvent(event);
+					},
 				});
+				notifier.finish();
 			} catch (err) {
 				if (err instanceof ConcurrentRunError) {
 					schemaStreamStore.patch({
