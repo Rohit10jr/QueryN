@@ -17,9 +17,7 @@ export interface ModelOption {
 
 export const MODELS: ModelOption[] = [
 	{ id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', hint: 'OpenAI · default' },
-	{ id: 'groq/compound', label: 'Groq Compound', hint: 'Groq' },
-	{ id: 'meta-llama/llama-4-scout-17b-16e-instruct', label: 'Llama 4 Scout 17B', hint: 'Meta' },
-	{ id: 'qwen/qwen3-32b', label: 'Qwen 3 32B', hint: 'Alibaba' },
+	{ id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B', hint: 'Alibaba' },
 ];
 
 export const DEFAULT_MODEL_ID = MODELS[0].id;
