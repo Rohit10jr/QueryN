@@ -20,9 +20,7 @@
 		"noUncheckedSideEffectImports": true,
 		"baseUrl": ".",
 		"paths": {
-			"@/*": ["./src/*"],
-
-			"@nao/shared/*": ["./shared/src/*"]
+			"@/*": ["./src/*"]
 		}
 	}
 }

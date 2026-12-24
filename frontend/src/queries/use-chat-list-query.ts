@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
-// nao's ChatListItem shape — what the sidebar components expect.
+// ChatListItem shape — what the sidebar components expect.
 export interface ChatListItem {
 	id: string;
 	projectId: string;
