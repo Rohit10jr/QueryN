@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 // nao's ChatListItem shape — what the sidebar components expect.
@@ -45,19 +45,4 @@ export const useChatListQuery = () => {
 			return { chats: threads.map(adaptThread) };
 		},
 	});
-};
-
-/**
- * Imperative cache setter — used for optimistic updates (rename, delete,
- * new-chat-from-stream prepend).
- */
-export const useSetChatList = () => {
-	const qc = useQueryClient();
-	return (
-		updater:
-			| ListChatResponse
-			| ((prev: ListChatResponse | undefined) => ListChatResponse | undefined),
-	) => {
-		qc.setQueryData<ListChatResponse>(CHAT_LIST_QUERY_KEY, updater);
-	};
 };

@@ -3,7 +3,6 @@ import { useForm } from '@tanstack/react-form';
 import { useState } from 'react';
 import { resetPassword } from '@/lib/auth-client';
 import { AuthForm, FormTextField } from '@/components/auth-form';
-import { useRedirectIfSmtpNotSetup } from '@/hooks/useRedirectIfSmtpNotSetup';
 
 export const Route = createFileRoute('/reset-password')({
 	validateSearch: (search: Record<string, unknown>) => ({
@@ -15,7 +14,6 @@ export const Route = createFileRoute('/reset-password')({
 });
 
 function ResetPassword() {
-	const isPending = useRedirectIfSmtpNotSetup();
 	const { uid, token, error: tokenError } = Route.useSearch();
 	const [serverError, setServerError] = useState<string | undefined>();
 	const [success, setSuccess] = useState(false);
@@ -41,10 +39,6 @@ function ResetPassword() {
 			}
 		},
 	});
-
-	if (isPending) {
-		return null;
-	}
 
 	if (tokenError === 'INVALID_TOKEN' || !token || !uid) {
 		return (

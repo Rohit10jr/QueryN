@@ -1,9 +1,18 @@
 import { PostHogProvider as PostHogProviderOriginal, usePostHog as usePostHogOriginal } from 'posthog-js/react';
-import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext, useEffect } from 'react';
 import type { PostHog } from 'posthog-js';
 import type { ReactNode } from 'react';
-import { trpc } from '@/main';
+
+interface PostHogConfig {
+	isEnabled: boolean;
+	key: string;
+	host: string;
+}
+
+// Analytics is off: there is no source for the PostHog key and host yet.
+// Give this a real value (for example from build-time env vars) to turn
+// tracking on; everything below already handles the enabled case.
+const POSTHOG_CONFIG: PostHogConfig | null = null as PostHogConfig | null;
 
 /**
  * Context to track whether PostHog is configured.
@@ -15,15 +24,15 @@ const PostHogEnabledContext = createContext<boolean>(false);
  * Provides a PostHog client if configured via environment variables.
  */
 export function PostHogProvider({ children }: { children: ReactNode }) {
-	const { data: posthogConfig, isLoading } = useQuery(trpc.posthog.getConfig.queryOptions());
+	const posthogConfig = POSTHOG_CONFIG;
 
 	useEffect(() => {
-		if (!isLoading && !posthogConfig?.isEnabled) {
+		if (!posthogConfig?.isEnabled) {
 			console.log('[Tracking] - Disabled');
 		}
-	}, [posthogConfig, isLoading]);
+	}, [posthogConfig]);
 
-	if (isLoading || !posthogConfig?.isEnabled) {
+	if (!posthogConfig?.isEnabled) {
 		return <PostHogEnabledContext.Provider value={false}>{children}</PostHogEnabledContext.Provider>;
 	}
 

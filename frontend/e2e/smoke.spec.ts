@@ -48,6 +48,19 @@ test.describe('signed out', () => {
 		expect(unhandled).toEqual([]);
 	});
 
+	test('the password reset pages render without a session', async ({ page }) => {
+		const unhandled = await mockApi(page);
+
+		await page.goto('/forgot-password');
+		await expect(page.locator('[name=email]')).toBeVisible();
+		await evidence(page, 'forgot-password--anonymous');
+
+		await page.goto('/reset-password?uid=MQ&token=test-token');
+		await expect(page.locator('input[type=password]').first()).toBeVisible();
+		await evidence(page, 'reset-password--anonymous');
+		expect(unhandled).toEqual([]);
+	});
+
 	test('a protected page redirects to log in', async ({ page }) => {
 		await mockApi(page);
 		await page.goto('/connections');
@@ -113,6 +126,26 @@ test.describe('signed in', () => {
 		await page.getByRole('button', { name: 'ER Diagram' }).click();
 		await expect(page.locator('.react-flow__node').first()).toBeVisible();
 		await evidence(page, 'schema-diagram--user');
+		expect(unhandled).toEqual([]);
+	});
+
+	test('the profile can be edited from account settings', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/settings/account');
+		await page.getByRole('button', { name: 'Edit' }).click();
+
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByText('Edit Profile')).toBeVisible();
+		await expect(dialog.locator('#edit-profile-firstname')).toHaveValue(testUser.first_name);
+		await expect(dialog.getByText('Role')).toHaveCount(0);
+		await evidence(page, 'edit-profile-dialog--user');
+
+		await dialog.locator('#edit-profile-lastname').fill('Tester');
+		const saved = page.waitForRequest((r) => r.url().endsWith('/api/update-profile/'));
+		await dialog.getByRole('button', { name: 'Save changes' }).click();
+
+		expect((await saved).postDataJSON()).toEqual({ first_name: testUser.first_name, last_name: 'Tester' });
+		await expect(dialog).toBeHidden();
 		expect(unhandled).toEqual([]);
 	});
 

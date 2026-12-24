@@ -13,10 +13,6 @@ export interface SessionUser {
 	name: string;
 	firstName: string;
 	lastName: string;
-	// Server-driven flag for first-login forced password reset.
-	// Django doesn't emit this yet; the field stays optional so the type checker
-	// is happy and `useNavigateToResetPasswordPageIfNeeded` simply sees `undefined`.
-	requiresPasswordReset?: boolean;
 }
 
 interface DjangoLoginResponse {
@@ -87,10 +83,6 @@ export const signIn = {
 		} catch (err) {
 			callbacks?.onError?.({ error: { message: extractErrorMessage(err) } });
 		}
-	},
-	// Social sign-in stub — Django doesn't have OAuth yet.
-	social: async (_opts: { provider: string; callbackURL?: string; errorCallbackURL?: string }) => {
-		console.warn('[auth] Social sign-in not implemented for Django backend');
 	},
 };
 
@@ -278,21 +270,16 @@ export function useSession() {
 	});
 }
 
-// ── Social sign-in stubs (kept for import compatibility) ──────────────
+// ── Social sign-in ────────────────────────────────────────────────────
+// The backend has no OAuth endpoints yet, so no provider is offered and the
+// auth form hides its social buttons. Turn a provider on here once the
+// backend supports it and give its handler a real implementation.
+export const SOCIAL_PROVIDERS = { google: false, github: false } as const;
+
 export const handleGoogleSignIn = async () => {
 	console.warn('[auth] Google sign-in not implemented for Django backend');
 };
 
 export const handleGithubSignIn = async () => {
 	console.warn('[auth] GitHub sign-in not implemented for Django backend');
-};
-
-// ── Compat: some places import `authClient` as an object ──────────────
-export const authClient = {
-	signIn,
-	signUp,
-	signOut,
-	useSession,
-	requestPasswordReset,
-	resetPassword,
 };
