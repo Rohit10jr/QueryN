@@ -56,7 +56,6 @@ urlpatterns = [
     # project for the caller. Lives outside /threads/ now because it spans
     # both resources.
     path("cleanup/non-starred/", views.BulkDeleteNonStarredView.as_view()),
-    path("aichat/", views.AiChatView.as_view(), name="AiChatView"),
     # Connections
     path("connect/", ConnectView.as_view(), name="connect"),
     path("connect/file/", FileConnectView.as_view(), name="connect_file"),
