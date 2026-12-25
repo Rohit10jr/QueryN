@@ -50,6 +50,21 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+Or, with [uv](https://docs.astral.sh/uv/), one command replaces steps 1 and 2 (it creates `.venv` and installs the locked versions, including the test and lint tools):
+
+```powershell
+uv sync
+```
+
+#### Changing dependencies
+
+`pyproject.toml` and `uv.lock` are the only place dependencies are declared. `requirements.txt` is generated from the lockfile for hosts that install with pip (Render, the Dockerfile). Never edit it by hand; CI fails if it does not match the lockfile.
+
+```powershell
+uv add <package>            # or: uv remove <package>
+uv export --no-dev --no-hashes --no-emit-project --frozen > requirements.txt
+```
+
 ### 3. Create the database
 
 ```sql
