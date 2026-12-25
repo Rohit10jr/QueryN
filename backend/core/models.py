@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 
 from django.conf import settings
@@ -10,6 +11,8 @@ from django.utils import timezone
 
 from .llm_models import title_model
 from .prompt import AI_SQL_TITLE_PROMPT
+
+logger = logging.getLogger(__name__)
 
 
 class CustomUserManager(BaseUserManager):
@@ -324,8 +327,6 @@ class SchemaProject(models.Model):
 
         if self.schema_json and (not self.name or self.name == DEFAULT_PROJECT_NAME):
             try:
-                print("---Inside title generation---")
-
                 # Load the entire schema JSON (no picking tables, no restructuring)
                 schema_data = json.loads(self.schema_json)
 
@@ -338,8 +339,9 @@ class SchemaProject(models.Model):
                 self.name = result.name.strip()
                 self.description = result.description.strip()
 
-            except Exception as e:
-                print("Title generation failed:", e)
+            except Exception:
+                # The project still saves with its current name.
+                logger.exception("Schema project title generation failed")
 
         super().save(*args, **kwargs)
 

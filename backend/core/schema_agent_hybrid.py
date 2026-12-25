@@ -99,7 +99,6 @@ class SchemaAgentHybrid(APIView):
         return HttpResponse("Hybrid schema agent is running.")
 
     def post(self, request):
-        print("===Inside SchemaAgentHybrid===")
         query = request.data.get("query")
         thread_id = str(request.data.get("thread_id") or uuid4().hex)
 
@@ -179,7 +178,6 @@ class SchemaAgentHybrid(APIView):
             seed_artifact: str | None = None
 
             try:
-                print("===Inside stream_generator===")
                 if new_project:
                     yield _sse({"type": "thread_created", "slug": thread_id})
 
