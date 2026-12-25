@@ -1,9 +1,9 @@
 """Streaming HTTP endpoint for the AGENTIC schema agent.
 
-One of two schema agent designs. This one is not routed: `/api/schema-agent/`
-is served by `core/schema_agent_hybrid.py`. To serve this design instead, point
-that route at `SchemaAgent` in `core/urls.py`. Both speak the same protocol, so
-the client needs no change.
+One of two schema agent designs, served at `/api/schema-agent/agentic/`. The
+client uses the other one, `core/schema_agent_hybrid.py`, at
+`/api/schema-agent/`. Both speak the same protocol, so a client can call either
+without changes.
 
 Design (graph in `core/services/schema_graph.py`):
 
