@@ -15,8 +15,7 @@ A memory value is a JSON dict:
     {"content": str, "category": str, "source": "agent"|"user",
      "created_at": iso, "updated_at": iso (optional)}
 
-Used by both the SQL agent and (later) the schema agent. The standalone
-core/ltm_agent.py testbed is separate and unaffected.
+Used by both the SQL agent and the schema agent.
 """
 
 import logging
