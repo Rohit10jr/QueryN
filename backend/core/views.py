@@ -1,29 +1,8 @@
-import json
-from dataclasses import dataclass
-from typing import TypedDict
-from uuid import uuid4
-
-# from langgraph.checkpoint.postgres import PostgresSaver
-# from psycopg_pool import ConnectionPool
-from django.conf import settings
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
-from django.http import StreamingHttpResponse
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
-from langchain.messages import AnyMessage
-from langchain_community.tools import DuckDuckGoSearchRun
-from langchain_core.messages.utils import count_tokens_approximately
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
-from langchain_groq import ChatGroq
-from langgraph.checkpoint.postgres import PostgresSaver
-from langgraph.graph import END, START, MessagesState, StateGraph
-from langgraph.runtime import Runtime
-from langgraph.store.postgres import PostgresStore
-from langmem.short_term import RunningSummary, SummarizationNode
-from psycopg_pool import ConnectionPool
-from pydantic import BaseModel, Field
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -36,7 +15,6 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from core.services.email import send_password_reset_email, send_verification_email
 from core.services.sample_data import provision_sample_connections
-from core.utils import generate_chat_title
 
 from .models import ChatSession, ConversationMessage, SchemaProject
 from .serializers import (
@@ -417,288 +395,15 @@ def password_change(request):
 #     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-# =================
-# --- AI CHAT VIEW ---
-# =================
+def _chat_checkpointer():
+    """The checkpointer that stores SQL agent conversations.
 
-DB_URI = settings.DB_URI
-search = DuckDuckGoSearchRun()
-api_key = settings.GROQ_API_KEY
-gemini_api_key = settings.GEMINI_API_KEY
+    Imported lazily: loading the agent builds its model clients and opens a
+    connection pool, which the auth views in this module must not pay for.
+    """
+    from core.sql_agent import sql_agent
 
-llm = ChatGroq(
-    model="openai/gpt-oss-120b",
-    temperature=0.1,
-    max_tokens=4000,
-    timeout=60,
-    api_key=api_key,
-    max_retries=3,
-    # streaming=False
-)
-
-gemini_llm = ChatGoogleGenerativeAI(
-    model="gemini-2.0-flash",
-    temperature=0.1,
-    max_tokens=4000,
-    timeout=60,
-    api_key=gemini_api_key,
-    max_retries=3,
-    streaming=False,
-)
-
-
-class MemoryExtraction(BaseModel):
-    """Extracted facts to remember about the user."""
-
-    facts: list[str] = Field(
-        description="New facts about the user's preferences, identity, or history."
-    )
-
-
-memory_extractor = llm.with_structured_output(MemoryExtraction)
-
-
-@dataclass
-class UserContext:
-    user_id: str
-
-
-class SummaryState(MessagesState):
-    context: dict[str, RunningSummary]
-
-
-class LLMInputState(TypedDict):
-    summarized_messages: list[AnyMessage]
-    context: dict[str, RunningSummary]
-
-
-summarization_model = llm.bind(max_tokens=256)
-
-summarization_node = SummarizationNode(
-    token_counter=count_tokens_approximately,
-    model=summarization_model,
-    max_tokens=1000,
-    max_tokens_before_summary=2000,
-    max_summary_tokens=256,
-)
-
-
-def manage_memories(state: SummaryState, runtime: Runtime[UserContext]):
-    user_id = runtime.context.user_id
-    namespace = (user_id, "memories")
-
-    # Get the last turn of the conversation
-    last_user_msg = state["messages"][-2].content
-    last_ai_msg = state["messages"][-1].content
-
-    # Analyze if there's anything worth remembering
-
-    prompt = f"""Analyze the following exchange. Extract any permanent user facts (hobbies, likes, dislikes, profession).
-    If no new permanent facts are found, return an empty list.
-
-    User: {last_user_msg}
-    AI: {last_ai_msg}"""
-
-    extracted = memory_extractor.invoke(prompt)
-
-    if extracted.facts:
-        for fact in extracted.facts:
-            # We use a UUID or hash as the key to avoid overwriting "profile_test"
-            memory_id = str(uuid4())
-            runtime.store.put(namespace, memory_id, {"data": fact})
-
-    return state  # Passing state through
-
-
-# def call_model(state: MessagesState, runtime: Runtime[UserContext]):
-def call_model(state: LLMInputState, runtime: Runtime[UserContext]):
-    user_id = runtime.context.user_id
-    namespace = (user_id, "memories")
-    user_input = state["summarized_messages"][-1].content
-
-    # print("=== Summarized Messages ===")
-    # print(state["summarized_messages"])
-    # context = state.get("context")
-    # if context:
-    #     print("=== Context ===")
-    #     for key, value in context.items():
-    #         print(f"Key: {key}")
-    #         print(f"Value: {value}")
-    #         print(f"Summary Text: {value.summary}")
-    #         print(f"Last Summarized ID: {value.last_summarized_message_id}")
-
-    # SEMANTIC SEARCH:
-    memories = runtime.store.search(namespace, query=user_input, limit=3)
-
-    memory_list = []
-    for m in memories:
-        data_value = m.value.get("data", "")
-        memory_list.append(str(data_value))
-
-    memory_context = "\n".join(memory_list) if memory_list else ""
-
-    if memory_context:
-        system_message = {
-            "role": "system",
-            "content": f"Relevant memories about user:\n{memory_context}",
-        }
-        updated_messages = [system_message] + state["summarized_messages"]
-    else:
-        updated_messages = state["summarized_messages"]
-
-    response = llm.invoke(updated_messages)
-
-    # runtime.store.put(
-    #     namespace,
-    #     "profile_test",
-    #     {"data": "user likes cricket"}
-    # )
-    return {"messages": [response]}
-
-
-pool = ConnectionPool(DB_URI)
-pg_checkpointer = PostgresSaver(pool)
-# pg_store = PostgresStore(pool)
-
-embeddings = GoogleGenerativeAIEmbeddings(
-    model="gemini-embedding-001", google_api_key=gemini_api_key
-)
-
-pg_store = PostgresStore(
-    pool,
-    index={
-        "embed": embeddings,
-        "dims": 1536,
-        # "fields": ["data"]
-    },
-)
-messagegraph = (
-    # StateGraph(MessagesState, context_schema=UserContext)
-    StateGraph(SummaryState, context_schema=UserContext)
-    .add_node("summarize", summarization_node)
-    .add_node("call_model", call_model)
-    .add_node("manage_memories", manage_memories)
-    .add_edge(START, "summarize")
-    .add_edge("summarize", "call_model")
-    .add_edge("call_model", "manage_memories")
-    .add_edge("manage_memories", END)
-)
-
-chat_agent = messagegraph.compile(checkpointer=pg_checkpointer, store=pg_store)
-
-
-class AiChatView(APIView):
-    # authentication_classes = []
-    # permission_classes = [AllowAny]
-
-    def post(self, request):
-        user_query = request.data.get("prompt")
-        thread_id = request.data.get("thread_id")
-        user_id = str(request.user.id)
-
-        if not user_query:
-            return Response({"error": "Prompt is required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        new_thread = False
-        if not thread_id:
-            thread_id = uuid4().hex[:12]
-            new_thread = True
-
-        config = {"configurable": {"thread_id": thread_id}}
-
-        def stream_generator():
-            try:
-                # When stream_mode is a list, the generator yields: (mode, data)
-                for mode, data in chat_agent.stream(
-                    {"messages": [{"role": "user", "content": user_query}]},
-                    stream_mode=["messages", "updates"],
-                    config=config,
-                    context=UserContext(user_id=user_id),
-                ):
-                    # -------------------------
-                    # 1. MESSAGE EVENTS (Tokens)
-                    # -------------------------
-                    if mode == "messages":
-                        # In 'messages' mode, data is (BaseMessageChunk, metadata)
-                        token, metadata = data
-                        content = ""
-
-                        if hasattr(token, "content_blocks") and token.content_blocks:
-                            block = token.content_blocks[0]
-                            content = getattr(block, "text", str(block))
-                        elif hasattr(token, "content"):
-                            content = token.content
-
-                        if content:
-                            payload = json.dumps(
-                                {
-                                    "type": "message",
-                                    "node": metadata.get("langgraph_node", "unknown"),
-                                    "text": content,
-                                }
-                            )
-                            yield f"data: {payload}\n\n"
-
-                    # -----------------------------------
-                    # 2. UPDATE EVENTS (Node completions)
-                    # -----------------------------------
-                    # elif mode == "updates":
-                    #     sanitized_data = {}
-                    #     for node_name, state_update in data.items():
-                    #         node_output = {}
-                    #         for key, value in state_update.items():
-                    #             # If the value is a list (like summarized_messages or messages)
-                    #             if isinstance(value, list):
-                    #                 node_output[key] = [
-                    #                     m.content if hasattr(m, 'content') else str(m)
-                    #                     for m in value
-                    #                 ]
-                    #             # If the value is a single message object
-                    #             elif hasattr(value, 'content'):
-                    #                 node_output[key] = value.content
-                    #             else:
-                    #                 node_output[key] = value
-
-                    #         sanitized_data[node_name] = node_output
-
-                    #     payload = json.dumps({
-                    #         "type": "update",
-                    #         "data": sanitized_data
-                    #     })
-                    #     yield f"data: {payload}\n\n"
-
-                # --------------------------------
-                # AFTER STREAM FINISHES
-                # --------------------------------
-
-                # [!!] do this as background task ?
-                if new_thread:
-                    snapshot = chat_agent.get_state(config)
-                    messages = snapshot.values.get("messages", [])[-2:]
-
-                    title_input = "\n".join(
-                        dict(m).get("content", "") for m in messages if dict(m).get("content")
-                    )
-
-                    title = generate_chat_title(title_input)
-
-                    ChatSession.objects.create(
-                        user_id=request.user.id,
-                        thread_id=thread_id,
-                        title=title,
-                    )
-
-                    payload = json.dumps({"type": "title", "thread_id": thread_id, "title": title})
-
-                    yield f"data: {payload}\n\n"
-
-            except Exception as e:
-                yield f"data: {json.dumps({'error': str(e)})}\n\n"
-
-        response = StreamingHttpResponse(stream_generator(), content_type="text/event-stream")
-        response["Cache-Control"] = "no-cache"
-        response["X-Accel-Buffering"] = "no"
-        return response
+    return sql_agent.checkpointer
 
 
 class ChatListView(APIView):
@@ -762,7 +467,7 @@ class ChatDetailView(APIView):
         try:
             chat = ChatSession.objects.get(thread_id=thread_id, user=request.user)
 
-            pg_checkpointer.delete_thread(thread_id)
+            _chat_checkpointer().delete_thread(thread_id)
             chat.delete()
             ConversationMessage.objects.filter(
                 user=request.user,
@@ -811,9 +516,10 @@ class BulkDeleteNonStarredView(APIView):
 
         # Checkpointer cleanup is best-effort and runs on a separate connection
         # pool — a single failure shouldn't block the rest of the bulk delete.
+        chat_checkpointer = _chat_checkpointer()
         for tid in chat_thread_ids:
             try:
-                pg_checkpointer.delete_thread(tid)
+                chat_checkpointer.delete_thread(tid)
             except Exception:
                 log.exception("Failed to clear chat checkpointer for thread %s", tid)
 
