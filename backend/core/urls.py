@@ -12,7 +12,8 @@ from .connection_views import (
 )
 from .health_views import healthz
 from .run_views import RunCancelView
-from .schema_agent_hybrid import SchemaAgentHybrid  # hybrid workflow design
+from .schema_agent import SchemaAgent
+from .schema_agent_hybrid import SchemaAgentHybrid
 from .schema_views import (
     GetSQLVariantView,
     SchemaProjectDetailView,
@@ -93,8 +94,19 @@ urlpatterns = [
     path("conversation/<str:thread_id>/run-sql/", RunSQLView.as_view(), name="run_sql"),
     # SCHEMA Agent
     # path("variants/", GetSQLVariantView.as_view(), name="ai-project-variants"),
-    # path('schema-agent/', SchemaAgent.as_view(), name='schema_view'),         # agentic
-    path("schema-agent/", SchemaAgentHybrid.as_view(), name="schema_view"),  # hybrid workflow
+    # Two designs of the schema agent. Both take the same request and send the
+    # same events, so a client can use either without changes. Continue a
+    # project with the design that started it: the two keep different state.
+    #
+    # Hybrid (the one the client uses): a router picks a fixed pipeline. The
+    # number of model calls per request is fixed, which keeps a request inside
+    # per-minute token limits.
+    path("schema-agent/", SchemaAgentHybrid.as_view(), name="schema_view"),
+    # Agentic: one model decides when to call the schema, SQL and validation
+    # tools, and loops until done. More flexible, but uses more tokens and the
+    # request length is not bounded. Kept available for comparison and for
+    # providers with higher limits.
+    path("schema-agent/agentic/", SchemaAgent.as_view(), name="schema_view_agentic"),
     path("schema-projects/", SchemaProjectListView.as_view(), name="ai-project-list"),
     path(
         "schema-project/<slug:slug>/", SchemaProjectDetailView.as_view(), name="ai-project-detail"
