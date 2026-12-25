@@ -1,13 +1,52 @@
-"""Streaming HTTP endpoint for the schema agent.
+"""Streaming HTTP endpoint for the AGENTIC schema agent.
 
-The agent graph itself lives in core/services/schema_graph.py (LTM +
-summarization + validated schema/SQL tools). This module is just the DRF view:
-it drives the graph with .stream(), translates LangGraph events into the SSE
-shape the frontend expects, persists generated artifacts onto the SchemaProject
-row, and runs post-stream search indexing + memory extraction.
+One of two schema agent designs. This one is not routed: `/api/schema-agent/`
+is served by `core/schema_agent_hybrid.py`. To serve this design instead, point
+that route at `SchemaAgent` in `core/urls.py`. Both speak the same protocol, so
+the client needs no change.
 
-SSE event vocabulary (unchanged, so the frontend is untouched):
-    thread_created · node_start · token · result (SCHEMA|SQL) · done · title · error
+Design (graph in `core/services/schema_graph.py`):
+
+    START -> summarize -> recall -> agent <-> tools -> END
+
+A single model is in charge. It decides when to call the four tools
+(`generate_schema`, `validate_schema_json`, `generate_sql`, `validate_sql`) and
+loops until it is done. The schema and SQL travel through the conversation as
+tool results.
+
+Trade-off against the hybrid design: more flexible (the model can validate,
+revise and retry as it sees fit), but each loop resends the growing history, so
+a request costs more tokens and its length is not bounded. Prefer the hybrid
+when per-minute token limits are tight.
+
+What this module does around the graph:
+
+1. Checks the request, the model choice and that the project is the caller's.
+2. Registers the run, so a second request on the same project is refused with
+   409 while one is in flight, and so the run can be cancelled.
+3. Streams the graph and translates its events into server-sent events.
+4. Saves the generated schema and SQL onto the `SchemaProject`.
+5. On a new project's first answer, generates its title.
+6. Indexes the conversation for search and extracts long-term memories.
+7. Deletes a new project that never produced an answer, unless it was cancelled.
+
+Server-sent events, in the order a client sees them:
+
+    thread_created  new project only; carries its slug
+    run_started     carries the run_id to pass to POST /api/runs/<id>/cancel/
+    node_start      the agent called a tool; carries a progress label
+    token           a piece of the agent's reply
+    result          a finished artifact: result_type SCHEMA or SQL
+    done            the complete reply text
+    title           new project only; the generated title
+    cancelled       the run was stopped; nothing follows
+    error           classified failure: code, message, retryable,
+                    retry_after_seconds, run_id (see `core/errors.py`)
+
+Other code imports `schema_agent` and `pg_checkpointer` from here to read and
+delete schema conversations (`core/views.py`, `core/schema_views.py`, the
+`reindex_search` command). That works for either design because both store
+conversations in the same checkpoint tables, keyed by project slug.
 """
 
 import json

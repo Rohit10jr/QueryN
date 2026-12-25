@@ -1,13 +1,49 @@
-"""Streaming HTTP endpoint for the HYBRID workflow schema agent.
+"""Streaming HTTP endpoint for the HYBRID schema agent.
 
-The graph lives in core/services/schema_graph_hybrid.py. This view drives it
-with .stream(), translates LangGraph events into the SAME SSE shape the
-frontend already understands (thread_created / node_start / token / result /
-done / title / error), persists artifacts onto SchemaProject, and runs
-post-stream search-indexing + memory extraction.
+One of two schema agent designs, and the one in use: `core/urls.py` routes
+`/api/schema-agent/` here. The other, agentic design is `core/schema_agent.py`.
+Both speak the same protocol, so switching the route needs no client change.
 
-Coexists with core/schema_agent.py (agentic) — neither modifies the other.
-Swap the URL route to switch which design serves /api/schema-agent/.
+Design (graph in `core/services/schema_graph_hybrid.py`):
+
+    START -> summarize -> recall -> route -+- schema  -> gen_schema -> gen_sql -> respond -> END
+                                           +- sql     ->               gen_sql -> respond -> END
+                                           +- explain ->                          respond -> END
+
+A small router call classifies the request, then a fixed pipeline runs. There
+is no agent-and-tools loop. The schema and SQL are kept in their own state
+fields, not in the conversation messages.
+
+Trade-off against the agentic design: less flexible (the steps are decided by
+code, and validation gets one bounded retry), but the number of model calls per
+request is fixed and the artifacts are not resent with the history. That keeps
+a request inside per-minute token limits, which is why this design is routed.
+
+What this module does around the graph:
+
+1. Checks the request, the model choice and that the project is the caller's.
+2. Registers the run, so a second request on the same project is refused with
+   409 while one is in flight, and so the run can be cancelled.
+3. On the first turn of an existing project, seeds the graph's state from the
+   saved schema and SQL, so a project can be refined whichever design made it.
+4. Streams the graph and translates its events into server-sent events.
+5. Saves the generated schema and SQL onto the `SchemaProject`.
+6. On a new project's first answer, generates its title.
+7. Indexes the conversation for search and extracts long-term memories.
+8. Deletes a new project that never produced an answer, unless it was cancelled.
+
+Server-sent events, in the order a client sees them:
+
+    thread_created  new project only; carries its slug
+    run_started     carries the run_id to pass to POST /api/runs/<id>/cancel/
+    node_start      a pipeline step began; carries a progress label
+    token           a piece of the reply (from the `respond` step only)
+    result          a finished artifact: result_type SCHEMA or SQL
+    done            the complete reply text
+    title           new project only; the generated title
+    cancelled       the run was stopped; nothing follows
+    error           classified failure: code, message, retryable,
+                    retry_after_seconds, run_id (see `core/errors.py`)
 """
 
 import json
