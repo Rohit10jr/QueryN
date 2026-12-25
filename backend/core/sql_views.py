@@ -25,6 +25,24 @@ from core.services.sql_toolkit import ChartType, execute_sql_query, fill_chart_w
 logger = logging.getLogger(__name__)
 
 
+def _owned_result(user, result_id, result_type):
+    """Return (result, chat) for a saved result of this type in one of the user's chats.
+
+    A `Result` row carries only a thread id, so the owner is the user of the
+    chat with that thread id. Without this check any signed-in user holding a
+    result id could re-run its query against the owner's database. Returns
+    (None, None) both when the result is missing and when it belongs to
+    someone else, so the two cases cannot be told apart from outside.
+    """
+    result = Result.objects.filter(id=result_id, type=result_type).first()
+    if result is None:
+        return None, None
+    chat = ChatSession.objects.filter(thread_id=result.thread_id, user=user).first()
+    if chat is None:
+        return None, None
+    return result, chat
+
+
 class ThreadResultsView(APIView):
     """GET /api/conversation/<thread_id>/results/ —  Returns all saved Result records for a given conversation thread in chronological order."""
 
@@ -99,9 +117,8 @@ class SQLResultUpdateView(APIView):
         if not sql:
             return Response({"error": "sql is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            result = Result.objects.get(id=result_id, type=Result.ResultType.SQL_QUERY_STRING)
-        except Result.DoesNotExist:
+        result, _chat = _owned_result(request.user, result_id, Result.ResultType.SQL_QUERY_STRING)
+        if result is None:
             return Response({"error": "SQL result not found"}, status=status.HTTP_404_NOT_FOUND)
 
         # Update the stored SQL
@@ -179,11 +196,10 @@ class ChartRefreshView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, result_id):
-        try:
-            chart_result = Result.objects.get(
-                id=result_id, type=Result.ResultType.CHART_GENERATION_RESULT
-            )
-        except Result.DoesNotExist:
+        chart_result, chat = _owned_result(
+            request.user, result_id, Result.ResultType.CHART_GENERATION_RESULT
+        )
+        if chart_result is None:
             return Response({"error": "Chart result not found"}, status=status.HTTP_404_NOT_FOUND)
 
         chart_content = json.loads(chart_result.content)
@@ -205,9 +221,7 @@ class ChartRefreshView(APIView):
 
         sql_content = json.loads(sql_result.content)
 
-        # Get the database connection
-        chat = ChatSession.objects.filter(thread_id=chart_result.thread_id).first()
-        if not chat or not chat.connection:
+        if not chat.connection:
             return Response(
                 {"error": "No database connection found"}, status=status.HTTP_400_BAD_REQUEST
             )
@@ -249,16 +263,14 @@ class ExportCSVView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, result_id):
-        try:
-            result = Result.objects.get(id=result_id, type=Result.ResultType.SQL_QUERY_STRING)
-        except Result.DoesNotExist:
+        result, chat = _owned_result(request.user, result_id, Result.ResultType.SQL_QUERY_STRING)
+        if result is None:
             return Response({"error": "SQL result not found"}, status=status.HTTP_404_NOT_FOUND)
 
         content = json.loads(result.content)
         sql = content["sql"]
 
-        chat = ChatSession.objects.filter(thread_id=result.thread_id).first()
-        if not chat or not chat.connection:
+        if not chat.connection:
             return Response(
                 {"error": "No database connection found"}, status=status.HTTP_400_BAD_REQUEST
             )
