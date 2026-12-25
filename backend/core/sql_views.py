@@ -1,9 +1,34 @@
-"""Views that work on the results the SQL agent saves during a chat.
+"""Saved-result features of a SQL chat: list, run SQL, edit, refresh chart, CSV.
 
-Each time the agent writes a query, runs it or draws a chart it stores a
-`Result` row and sends its id to the client. These views list those rows, run
-SQL typed by the user, edit a saved query, refresh a chart and export a query
-as CSV. All SQL goes through `execute_sql_query`, which allows reads only.
+Status: backend only. No client screen calls these five routes yet. The
+client receives the result ids they need but does not use them. They are kept
+for a results panel (editable SQL, refreshable charts, CSV download).
+
+Where the data comes from:
+    While the SQL agent (`sql_agent.py`) answers, it stores a `Result` row for
+    each query it writes (SQL_QUERY_STRING), each successful run
+    (SQL_QUERY_RUN_RESULT) and each chart (CHART_GENERATION_RESULT), and sends
+    each row's id to the client in a `result` event of the stream.
+
+Routes:
+    GET   /api/conversation/<thread_id>/results/   ThreadResultsView
+    POST  /api/conversation/<thread_id>/run-sql/   RunSQLView
+    PATCH /api/result/sql/<result_id>/             SQLResultUpdateView
+    PATCH /api/result/chart/<result_id>/refresh/   ChartRefreshView
+    GET   /api/result/<result_id>/export-csv/      ExportCSVView
+
+Rules that hold for all of them:
+    - The caller must be signed in and own the chat. A `Result` row has a
+      thread id and no user, so ownership is resolved through the chat with
+      that thread id (`_owned_result`).
+    - SQL always runs through `execute_sql_query`, which allows reads only.
+    - Queries run against the database connection linked to the chat.
+
+Known limitation:
+    The agent links a chart to its run result, while SQLResultUpdateView and
+    ChartRefreshView expect a chart linked to its query. Until the two agree,
+    chart refresh answers "Linked SQL result not found" for agent-made charts
+    and editing a query does not update its chart.
 """
 
 import csv
@@ -44,7 +69,14 @@ def _owned_result(user, result_id, result_type):
 
 
 class ThreadResultsView(APIView):
-    """GET /api/conversation/<thread_id>/results/ —  Returns all saved Result records for a given conversation thread in chronological order."""
+    """List everything the agent saved in one chat.
+
+    GET /api/conversation/<thread_id>/results/
+
+    Returns the chat's `Result` rows (queries, run results, charts), oldest
+    first, as `{"data": [...]}`. 404 if the chat is not the caller's.
+    Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -63,7 +95,17 @@ class ThreadResultsView(APIView):
 
 
 class RunSQLView(APIView):
-    """POST /api/conversation/<thread_id>/run-sql/ — Executes a raw read-only SQL query directly against the database linked to a conversation and returns columns and rows."""
+    """Run SQL typed by the user against the chat's database.
+
+    POST /api/conversation/<thread_id>/run-sql/
+    Body: `sql` (required), `linked_id` (optional, echoed back so a client can
+    match the answer to the result it belongs to).
+
+    Returns `{"data": {"columns", "rows", "linked_id"}}`. Nothing is saved.
+    Only reads are allowed; a write statement, a failed query or a chat
+    without a connection gives 400. 404 if the chat is not the caller's.
+    Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -106,7 +148,18 @@ class RunSQLView(APIView):
 
 
 class SQLResultUpdateView(APIView):
-    """PATCH /api/result/sql/<id>/ — Updates a saved SQL query string result and can optionally rerun it to refresh a linked chart."""
+    """Replace the SQL of a saved query.
+
+    PATCH /api/result/sql/<result_id>/
+    Body: `sql` (required), `for_chart` (optional; also refresh the chart
+    drawn from this query).
+
+    Stores the new SQL on the SQL_QUERY_STRING row and returns the row. The
+    SQL is not run here unless `for_chart` is set. 404 if the result is not
+    in one of the caller's chats.
+    The chart part does not work for agent-made charts yet: see the known
+    limitation in the module docstring. Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -191,7 +244,16 @@ class SQLResultUpdateView(APIView):
 
 
 class ChartRefreshView(APIView):
-    """PATCH /api/result/chart/<id>/refresh/ — Re-runs the SQL behind a saved chart result and updates the chart JSON with fresh database data."""
+    """Redraw a saved chart with the database's current data.
+
+    PATCH /api/result/chart/<result_id>/refresh/
+
+    Re-runs the query behind the chart, fills the chart config with the new
+    rows, saves it and returns `{"data": {"chartjs_json", "created_at"}}`.
+    404 if the chart is not in one of the caller's chats.
+    Does not work for agent-made charts yet: see the known limitation in the
+    module docstring. Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -258,7 +320,16 @@ class ChartRefreshView(APIView):
 
 
 class ExportCSVView(APIView):
-    """GET /api/result/<id>/export-csv/ — Re-executes a saved SQL query and streams the current result as a downloadable CSV file."""
+    """Download the current result of a saved query as a CSV file.
+
+    GET /api/result/<result_id>/export-csv/
+
+    Re-runs the saved SQL (it does not replay the rows the agent saw) and
+    streams a header row and the data rows as `export_<id>.csv`. Long text
+    values are shortened by `execute_sql_query`, as they are for the agent.
+    404 if the result is not in one of the caller's chats; 400 if the chat
+    has no connection or the query fails. Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
