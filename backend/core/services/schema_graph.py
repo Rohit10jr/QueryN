@@ -557,7 +557,6 @@ def recall_memories(state: SchemaGraphState, runtime: Runtime[SchemaContext]) ->
 def call_agent(state: SchemaGraphState, runtime: Runtime[SchemaContext]) -> dict:
     """The conversational agent — picks its tool-bound LLM by the chosen model."""
     llm = AGENT_LLMS.get(runtime.context.model) or AGENT_LLMS[DEFAULT_MODEL]
-    print(f"=== model_name : {runtime.context.model} ===")
 
     system = SYSTEM_PROMPT
     if state.get("summary"):

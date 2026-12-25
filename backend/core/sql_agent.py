@@ -514,7 +514,6 @@ def call_model(state: SQLAgentState, runtime: Runtime[UserContext]) -> dict:
     connection = runtime.context.connection
     dialect = connection.dialect or connection.type
     model_name = runtime.context.model or DEFAULT_MODEL
-    print(f"=== model_name : {model_name} ===")
 
     # Fall back to default if the user passed an unknown / unsupported model.
     llm_with_tools = LLMS_WITH_TOOLS.get(model_name) or LLMS_WITH_TOOLS[DEFAULT_MODEL]
