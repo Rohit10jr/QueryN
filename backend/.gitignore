@@ -143,4 +143,3 @@ dump.rdb
 resources/
 data/
 
-core/streaming.py

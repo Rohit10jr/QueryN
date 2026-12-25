@@ -28,15 +28,6 @@ from .sql_views import (
     SQLResultUpdateView,
     ThreadResultsView,
 )
-from .streaming import (
-    StreamCommonView,
-    StreamCustomView,
-    StreamGuardrailView,
-    StreamHumanLoopView,
-    StreamStateUpdateView,
-    StreamSubAgentsView,
-    StreamTokenView,
-)
 
 urlpatterns = [
     # JWT auth
@@ -119,12 +110,4 @@ urlpatterns = [
     path("runs/<str:run_id>/cancel/", RunCancelView.as_view(), name="run_cancel"),
     # Liveness + DB readiness probe (no auth)
     path("healthz/", healthz, name="healthz"),
-    # Stream
-    path("stream/", StreamStateUpdateView.as_view(), name="StreamStateUpdateView"),
-    path("streamToken/", StreamTokenView.as_view(), name="StreamTokenView"),
-    path("streamCustom/", StreamCustomView.as_view(), name="StreamCustomView"),
-    path("streamCommon/", StreamCommonView.as_view(), name="StreamCommonView"),
-    path("streamGuard/", StreamGuardrailView.as_view(), name="StreamGuardrailView"),
-    path("streamHumanloop/", StreamHumanLoopView.as_view(), name="StreamHumanLoopView"),
-    path("streamSubagent/", StreamSubAgentsView.as_view(), name="StreamSubAgentsView"),
 ]
