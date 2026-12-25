@@ -142,5 +142,3 @@ cython_debug/
 dump.rdb
 resources/
 data/
-
-core/streaming.py

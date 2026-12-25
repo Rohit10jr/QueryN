@@ -1,7 +1,6 @@
 """Schema agent graph — LTM, summarization, validated schema / SQL generation.
 
-Promoted from the `core/ltm_schema.py` prototype into the production schema
-agent. A single conversational agent drives validated tools:
+A single conversational agent drives validated tools:
 
     START -> summarize -> recall -> agent <-> tools -> END
 
