@@ -21,8 +21,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.errors import classify_error
 from core.models import ConversationMessage, SchemaProject
 from core.services import memory as ltm
+from core.services import run_registry
 from core.services.schema_graph import (
     DEFAULT_MODEL,
     SUPPORTED_MODELS,
@@ -59,7 +61,7 @@ def _parse_artifact(content) -> dict | None:
 
 
 class SchemaAgent(APIView):
-    """Streaming endpoint for the schema agent. Shares the SqlAgent SSE shape."""
+    """Streaming endpoint for the agentic schema agent. See the module docstring."""
 
     permission_classes = [IsAuthenticated]
 
@@ -76,23 +78,50 @@ class SchemaAgent(APIView):
         requested_model = request.data.get("model") or DEFAULT_MODEL
         model = requested_model if requested_model in SUPPORTED_MODELS else DEFAULT_MODEL
 
+        # Reject a second POST on the same thread while a run is in flight.
+        # The client reads the existing run_id and can cancel it before retrying.
+        run_id = uuid4().hex
+        try:
+            handle = run_registry.register(
+                run_id=run_id,
+                user_id=str(request.user.id),
+                agent="schema",
+                thread_id=thread_id,
+            )
+        except run_registry.ConcurrentRunError as e:
+            return Response(
+                {
+                    "error": "A run is already in flight on this thread",
+                    "run_id": e.existing.run_id,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
         # Get or create the project up-front so the checkpointer has a stable
         # slug. Empty projects (failed first turn) are cleaned up in finally.
-        project, new_project = SchemaProject.objects.get_or_create(
-            slug=thread_id,
-            defaults={"user": request.user},
-        )
-        if not new_project and project.user != request.user:
-            return Response(
-                {"error": "Unauthorized project access"},
-                status=status.HTTP_403_FORBIDDEN,
+        # Every exit before the stream starts must release the registration,
+        # or the thread would refuse all later requests.
+        try:
+            project, new_project = SchemaProject.objects.get_or_create(
+                slug=thread_id,
+                defaults={"user": request.user},
             )
+            if not new_project and project.user != request.user:
+                run_registry.unregister(run_id)
+                return Response(
+                    {"error": "Unauthorized project access"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        except Exception:
+            run_registry.unregister(run_id)
+            raise
 
         config = {"configurable": {"thread_id": thread_id}}
         context = SchemaContext(user_id=str(request.user.id), model=model)
 
         def stream_generator():
             produced_response = False
+            was_cancelled = False
             final_text = ""
             latest_schema: dict | None = None  # last generate_schema `schema` dict
             latest_sql: dict | None = None  # last generate_sql artifact
@@ -101,12 +130,25 @@ class SchemaAgent(APIView):
                 if new_project:
                     yield _sse({"type": "thread_created", "slug": thread_id})
 
+                # Tell the client the run_id so it can target POST /runs/<id>/cancel/.
+                yield _sse({"type": "run_started", "run_id": run_id})
+
                 for mode, data in schema_agent.stream(
                     {"messages": [HumanMessage(content=query)]},
                     stream_mode=["messages", "updates"],
                     config=config,
                     context=context,
                 ):
+                    # Cooperative cancellation: checked between graph events.
+                    # Stopping between the agent's tool request and the tool's
+                    # result would leave a tool call with no answer, which the
+                    # model rejects on the next turn, so the history is repaired.
+                    if handle.cancel_event.is_set():
+                        was_cancelled = True
+                        run_registry.repair_orphan_tool_calls(schema_agent, config)
+                        yield _sse({"type": "cancelled", "run_id": run_id})
+                        break
+
                     # ─── 1. MESSAGES — stream the agent node's text tokens ──
                     if mode == "messages":
                         token, metadata = data
@@ -180,6 +222,11 @@ class SchemaAgent(APIView):
                                         )
 
                 # ─── 3. FINAL — done + persist + title + indexing ──────────
+                # Skipped on cancel: `cancelled` has been sent, and the saved
+                # conversation carries the partial work to the next turn.
+                if was_cancelled:
+                    return
+
                 final_state = schema_agent.get_state(config)
                 final_messages = final_state.values.get("messages", []) if final_state else []
                 last = final_messages[-1] if final_messages else None
@@ -235,13 +282,29 @@ class SchemaAgent(APIView):
                         logger.exception("Memory extraction failed for schema thread %s", thread_id)
 
             except Exception as e:
-                logger.exception("Schema-agent stream failed")
-                yield _sse({"type": "error", "error": str(e)})
+                info = classify_error(e)
+                logger.exception(
+                    "schema_agent_stream_failed",
+                    extra={
+                        "run_id": run_id,
+                        "user_id": str(request.user.id),
+                        "thread_id": thread_id,
+                        "agent": "schema",
+                        "model": model,
+                        "error_code": info.code,
+                        "error_class": type(e).__name__,
+                        "retryable": info.retryable,
+                    },
+                )
+                yield _sse(info.to_sse(run_id=run_id))
 
             finally:
+                run_registry.unregister(run_id)
+
                 # Drop a brand-new project that never produced a response so it
                 # doesn't clutter the sidebar. Runs even on client disconnect.
-                if new_project and not produced_response:
+                # Skipped on cancel: the user may retry on the same project.
+                if new_project and not produced_response and not was_cancelled:
                     try:
                         SchemaProject.objects.filter(
                             slug=thread_id,
