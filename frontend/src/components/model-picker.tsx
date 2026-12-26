@@ -7,8 +7,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
-// Hardcoded list of models the backend has pre-initialised in
-// LLMS_WITH_TOOLS. Keep this in sync with sql_agent.SUPPORTED_MODELS.
+// The models a user can pick. Must list the same ids, in the same order, as
+// AGENT_MODELS in backend/core/model_config.py; a backend test checks this.
 export interface ModelOption {
 	id: string;
 	label: string;

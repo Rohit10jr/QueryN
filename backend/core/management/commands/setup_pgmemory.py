@@ -4,6 +4,8 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.store.postgres import PostgresStore
 
+from core.model_config import EMBEDDING_DIMS, EMBEDDING_MODEL
+
 
 class Command(BaseCommand):
     help = "Create LangGraph Postgres checkpoint + store tables"
@@ -13,7 +15,7 @@ class Command(BaseCommand):
         gemini_api_key = settings.GEMINI_API_KEY
 
         embeddings = GoogleGenerativeAIEmbeddings(
-            model="gemini-embedding-001", google_api_key=gemini_api_key
+            model=EMBEDDING_MODEL, google_api_key=gemini_api_key
         )
 
         if not DB_URI:
@@ -26,7 +28,7 @@ class Command(BaseCommand):
             DB_URI,
             index={
                 "embed": embeddings,
-                "dims": 1536,
+                "dims": EMBEDDING_DIMS,
             },
         ) as store:
             store.setup()

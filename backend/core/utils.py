@@ -6,6 +6,7 @@ import os
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
+from core.model_config import TITLE_MODEL
 from core.models import ChatSession
 
 logger = logging.getLogger(__name__)
@@ -24,7 +25,6 @@ class ChatTitleSchema(BaseModel):
 # must cover its reasoning as well as the title itself: with a budget sized for
 # the title alone it runs out before emitting the structured output and Groq
 # rejects the call.
-TITLE_MODEL = "openai/gpt-oss-120b"
 TITLE_MAX_TOKENS = 300
 
 _title_llm = None
@@ -46,14 +46,6 @@ def _get_title_model():
     return _title_llm
 
 
-# llm = ChatGroq(
-#     model="llama-3.3-70b-versatile",
-#     temperature=0,
-#     max_tokens=50,
-#     api_key=os.getenv("GROQ_API_KEY"),
-#     max_retries=2,
-# )
-# _title_llm = llm.with_structured_output(ChatTitleSchema)
 def generate_chat_title(messages_text: str) -> str:
     """Generate a short conversation title from message content.
 

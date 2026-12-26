@@ -40,6 +40,7 @@ from typing_extensions import TypedDict
 from core.errors import classify_error
 
 # ── Local ──────────────────────────────────────────────────────────
+from core.model_config import AGENT_MODELS, DEFAULT_AGENT_MODEL, SUMMARIZE_MODEL
 from core.models import ChatSession, Connection, Result, TokenUsage
 from core.services import memory as ltm
 from core.services import run_registry
@@ -208,11 +209,8 @@ def generate_chart(
 # Models exposed to users — pre-initialised at import time so requests don't
 # pay the cost of constructing ChatGroq + bind_tools every call. Add a model
 # here to expose it; remove and it disappears from the picker.
-SUPPORTED_MODELS = (
-    "openai/gpt-oss-120b",
-    "qwen/qwen3.8-27b",
-)
-DEFAULT_MODEL = "openai/gpt-oss-120b"
+SUPPORTED_MODELS = AGENT_MODELS
+DEFAULT_MODEL = DEFAULT_AGENT_MODEL
 
 
 def _build_llm(model_name: str) -> ChatGroq:
@@ -423,7 +421,7 @@ _MAX_TOKENS_BEFORE_SUMMARY = 3000
 _KEEP_RECENT_MESSAGES = 8
 
 _summarizer_llm = ChatGroq(
-    model=DEFAULT_MODEL,
+    model=SUMMARIZE_MODEL,
     temperature=0.0,
     max_tokens=512,
     timeout=60,
