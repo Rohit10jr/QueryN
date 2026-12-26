@@ -528,6 +528,14 @@ def _safe_serialize(obj: Any) -> Any:
         return str(obj)
 
 
+def _chart_type_of(chart_json: str) -> str:
+    """The chart's type as written in its config; refreshing a chart needs it."""
+    try:
+        return str(json.loads(chart_json).get("type") or "bar")
+    except (ValueError, AttributeError):
+        return "bar"
+
+
 def _extract_token_content(token: Any) -> tuple[str, str]:
     """Returns (kind, text). `kind` is 'reasoning' or 'text'.
 
@@ -643,9 +651,10 @@ class SqlAgent(APIView):
         )
 
         def stream_generator():
-            last_run_result_id: Optional[Any] = (
-                None  # link CHART_GENERATION_RESULT -> SQL_QUERY_RUN_RESULT
-            )
+            # Saved results form a chain the result routes follow back:
+            # chart -> run result -> query.
+            last_sql_result_id: Optional[Any] = None
+            last_run_result_id: Optional[Any] = None
             produced_response = (
                 False  # any AIMessage content this turn? gates ChatSession cleanup on failure
             )
@@ -761,6 +770,7 @@ class SqlAgent(APIView):
                                                         }
                                                     ),
                                                 )
+                                                last_sql_result_id = rec.id
                                                 yield _sse(
                                                     {
                                                         "type": "result",
@@ -801,6 +811,7 @@ class SqlAgent(APIView):
                                             thread_id=thread_id,
                                             type=Result.ResultType.SQL_QUERY_RUN_RESULT,
                                             content=json.dumps({"raw": content}),
+                                            linked_id=last_sql_result_id,
                                         )
                                         last_run_result_id = rec.id
                                         yield _sse(
@@ -817,7 +828,12 @@ class SqlAgent(APIView):
                                         rec = Result.objects.create(
                                             thread_id=thread_id,
                                             type=Result.ResultType.CHART_GENERATION_RESULT,
-                                            content=json.dumps({"chartjs_json": chart_json}),
+                                            content=json.dumps(
+                                                {
+                                                    "chartjs_json": chart_json,
+                                                    "chart_type": _chart_type_of(chart_json),
+                                                }
+                                            ),
                                             linked_id=last_run_result_id,
                                         )
                                         yield _sse(

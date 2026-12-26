@@ -24,11 +24,10 @@ Rules that hold for all of them:
     - SQL always runs through `execute_sql_query`, which allows reads only.
     - Queries run against the database connection linked to the chat.
 
-Known limitation:
-    The agent links a chart to its run result, while SQLResultUpdateView and
-    ChartRefreshView expect a chart linked to its query. Until the two agree,
-    chart refresh answers "Linked SQL result not found" for agent-made charts
-    and editing a query does not update its chart.
+How results are linked:
+    A chart points at the run result it was drawn from (`linked_id`), and
+    that run result points at the query that produced it. Refreshing a chart
+    follows chart -> run result -> query and re-runs the query.
 """
 
 import csv
@@ -66,6 +65,49 @@ def _owned_result(user, result_id, result_type):
     if chat is None:
         return None, None
     return result, chat
+
+
+def _query_behind_chart(chart):
+    """The saved query a chart was drawn from, or None.
+
+    The agent links a chart to the run result it used, and the run result to
+    the query that produced it. Everything stays inside the chart's own chat.
+    """
+    run = Result.objects.filter(
+        id=chart.linked_id,
+        type=Result.ResultType.SQL_QUERY_RUN_RESULT,
+        thread_id=chart.thread_id,
+    ).first()
+    if run is None:
+        return None
+    queries = Result.objects.filter(
+        type=Result.ResultType.SQL_QUERY_STRING, thread_id=chart.thread_id
+    )
+    if run.linked_id:
+        return queries.filter(id=run.linked_id).first()
+    # Run results saved before they were linked to their query: the agent
+    # writes the query just before running it, so take the latest one.
+    return queries.filter(created_at__lte=run.created_at).order_by("-created_at").first()
+
+
+def _redraw_chart(chart, query, chat) -> str:
+    """Re-run the chart's query, save the chart with the new rows and return its config."""
+    chart_content = json.loads(chart.content)
+    chart_type = chart_content.get("chart_type")
+    if not chart_type:
+        # Charts saved before the type was stored: read it from the config.
+        chart_type = json.loads(chart_content["chartjs_json"]).get("type", "bar")
+
+    db = ConnectionService.get_sql_database(chat.connection)
+    data = execute_sql_query(
+        db, json.loads(query.content)["sql"], for_chart=True, chart_type=ChartType[chart_type]
+    )
+    chart_content["chartjs_json"] = fill_chart_with_data(
+        chart_content["chartjs_json"], data["columns"], data["rows"], chart_type
+    )
+    chart.content = json.dumps(chart_content)
+    chart.save()
+    return chart_content["chartjs_json"]
 
 
 class ThreadResultsView(APIView):
@@ -157,8 +199,9 @@ class SQLResultUpdateView(APIView):
     Stores the new SQL on the SQL_QUERY_STRING row and returns the row. The
     SQL is not run here unless `for_chart` is set. 404 if the result is not
     in one of the caller's chats.
-    The chart part does not work for agent-made charts yet: see the known
-    limitation in the module docstring. Not called by the client yet.
+    If the chart cannot be redrawn (for example the new SQL does not return
+    two columns), the SQL is still saved and the answer has no `chart` key.
+    Not called by the client yet.
     """
 
     permission_classes = [IsAuthenticated]
@@ -170,7 +213,7 @@ class SQLResultUpdateView(APIView):
         if not sql:
             return Response({"error": "sql is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        result, _chat = _owned_result(request.user, result_id, Result.ResultType.SQL_QUERY_STRING)
+        result, chat = _owned_result(request.user, result_id, Result.ResultType.SQL_QUERY_STRING)
         if result is None:
             return Response({"error": "SQL result not found"}, status=status.HTTP_404_NOT_FOUND)
 
@@ -184,62 +227,30 @@ class SQLResultUpdateView(APIView):
 
         # If linked to a chart, refresh the chart too
         if for_chart:
-            chart_data = self._refresh_linked_chart(result)
+            chart_data = self._refresh_linked_chart(result, chat)
             if chart_data:
                 response_data["chart"] = chart_data
 
         return Response(response_data)
 
-    def _refresh_linked_chart(self, sql_result):
-        """Find and refresh the chart linked to this SQL result."""
-        # Find the run result linked to this SQL
-        run_result = Result.objects.filter(
-            type=Result.ResultType.SQL_QUERY_RUN_RESULT,
-            linked_id=sql_result.id,
-        ).first()
-
-        if not run_result:
+    def _refresh_linked_chart(self, sql_result, chat):
+        """Redraw the chart drawn from this query, if there is one."""
+        if not chat.connection:
             return None
-
-        # Find the chart linked to the run result
-        chart_result = Result.objects.filter(
-            type=Result.ResultType.CHART_GENERATION_RESULT,
-            linked_id=run_result.id,
-        ).first()
-
-        if not chart_result:
+        charts = Result.objects.filter(
+            type=Result.ResultType.CHART_GENERATION_RESULT, thread_id=sql_result.thread_id
+        ).order_by("-created_at")
+        chart = next((c for c in charts if _query_behind_chart(c) == sql_result), None)
+        if chart is None:
             return None
-
-        # Re-run the SQL and update the chart
         try:
-            chat = ChatSession.objects.filter(thread_id=sql_result.thread_id).first()
-            if not chat or not chat.connection:
-                return None
-
-            db = ConnectionService.get_sql_database(chat.connection)
-            content = json.loads(sql_result.content)
-            chart_content = json.loads(chart_result.content)
-
-            query_data = execute_sql_query(
-                db,
-                content["sql"],
-                for_chart=True,
-                chart_type=ChartType[chart_content.get("chart_type", "bar")],
-            )
-            updated_json = fill_chart_with_data(
-                chart_content["chartjs_json"],
-                query_data["columns"],
-                query_data["rows"],
-                chart_content.get("chart_type", "bar"),
-            )
-
-            chart_content["chartjs_json"] = updated_json
-            chart_result.content = json.dumps(chart_content)
-            chart_result.save()
-
-            return {"chartjs_json": updated_json, "result_id": str(chart_result.id)}
-        except Exception as e:
-            logger.error(f"Chart refresh failed: {e}")
+            return {
+                "chartjs_json": _redraw_chart(chart, sql_result, chat),
+                "result_id": str(chart.id),
+            }
+        except Exception:
+            # The new SQL is saved either way; the chart keeps its old data.
+            logger.exception("Chart refresh failed for result %s", chart.id)
             return None
 
 
@@ -251,8 +262,8 @@ class ChartRefreshView(APIView):
     Re-runs the query behind the chart, fills the chart config with the new
     rows, saves it and returns `{"data": {"chartjs_json", "created_at"}}`.
     404 if the chart is not in one of the caller's chats.
-    Does not work for agent-made charts yet: see the known limitation in the
-    module docstring. Not called by the client yet.
+    400 if the query fails or no longer returns two columns.
+    Not called by the client yet.
     """
 
     permission_classes = [IsAuthenticated]
@@ -264,24 +275,11 @@ class ChartRefreshView(APIView):
         if chart_result is None:
             return Response({"error": "Chart result not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        chart_content = json.loads(chart_result.content)
-
-        if not chart_result.linked_id:
-            return Response(
-                {"error": "Chart has no linked SQL result"}, status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Follow the chain: chart → run result → SQL string
-        try:
-            sql_result = Result.objects.get(
-                id=chart_result.linked_id, type=Result.ResultType.SQL_QUERY_STRING
-            )
-        except Result.DoesNotExist:
+        query = _query_behind_chart(chart_result)
+        if query is None:
             return Response(
                 {"error": "Linked SQL result not found"}, status=status.HTTP_404_NOT_FOUND
             )
-
-        sql_content = json.loads(sql_result.content)
 
         if not chat.connection:
             return Response(
@@ -289,34 +287,20 @@ class ChartRefreshView(APIView):
             )
 
         try:
-            db = ConnectionService.get_sql_database(chat.connection)
-            chart_type = chart_content.get("chart_type", "bar")
-            query_data = execute_sql_query(
-                db, sql_content["sql"], for_chart=True, chart_type=ChartType[chart_type]
-            )
-            updated_json = fill_chart_with_data(
-                chart_content["chartjs_json"],
-                query_data["columns"],
-                query_data["rows"],
-                chart_type,
-            )
-
-            chart_content["chartjs_json"] = updated_json
-            chart_result.content = json.dumps(chart_content)
-            chart_result.save()
-
-            return Response(
-                {
-                    "data": {
-                        "chartjs_json": updated_json,
-                        "created_at": chart_result.created_at.isoformat(),
-                    }
-                }
-            )
+            updated_json = _redraw_chart(chart_result, query, chat)
         except Exception as e:
             return Response(
                 {"error": f"Chart refresh failed: {e}"}, status=status.HTTP_400_BAD_REQUEST
             )
+
+        return Response(
+            {
+                "data": {
+                    "chartjs_json": updated_json,
+                    "created_at": chart_result.created_at.isoformat(),
+                }
+            }
+        )
 
 
 class ExportCSVView(APIView):
