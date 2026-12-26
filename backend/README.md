@@ -181,7 +181,6 @@ backend/
 │   └── management/commands/
 │       ├── create_admin.py        # Provision admin from env vars
 │       ├── setup_pgmemory.py      # One-time LangGraph table setup
-│       ├── setup_memory.py        # LTM-only variant
 │       └── reindex_search.py
 ├── samples/
 │   └── netflix.sqlite3       # Sample DB attached to every new user

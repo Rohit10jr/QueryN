@@ -9,9 +9,6 @@ from django.contrib.postgres.search import SearchVectorField
 from django.db import models
 from django.utils import timezone
 
-from .llm_models import title_model
-from .prompt import AI_SQL_TITLE_PROMPT
-
 logger = logging.getLogger(__name__)
 
 
@@ -232,44 +229,6 @@ class ConversationMessage(models.Model):
         return f"{self.agent}:{self.thread_id} [{self.role}]"
 
 
-# semantic search example
-# from pgvector.django import VectorField
-# from utils.utils import generate_embedding
-
-# class JobPost(models.Model):
-#     JOB_TYPES = [
-#         ("Full-Time", "Full-Time"),
-#         ("Part-Time", "Part-Time"),
-#         ("Contract", "Contract"),
-#         ("Internship", "Internship"),
-#         ("Temporary", "Temporary"),
-#         ("Volunteer", "Volunteer"),
-#         ("Other", "Other")
-#     ]
-
-#     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="job_post")
-#     author = models.ForeignKey(EmployerProfile, on_delete = models.SET_NULL, null=True, blank=True, related_name="job_post_author")
-#     title = models.CharField(max_length=255)
-#     description = models.TextField()
-#     requirements = models.TextField()
-#     location = models.CharField(max_length=255)
-#     salary_range = models.CharField(max_length=10, null=True, blank=True)
-#     job_type = models.CharField(max_length=30, choices=JOB_TYPES)
-#     posted_date = models.DateField(auto_now_add=True)
-#     embedding = VectorField(dimensions=768, blank=True, null=True)
-
-#     def save(self, *args, **kwargs):
-#         """ Override save to generate embeddings before saving. """
-#         content = f"{self.company} {self.title} {self.description} {self.requirements} {self.salary_range} {self.job_type}"
-#         self.embedding = generate_embedding(content)
-#         super(JobPost, self).save(*args, **kwargs)
-
-#     def __str__(self):
-#         return f"{self.title} at {self.company.name}"
-
-
-# schema model
-DEFAULT_PROJECT_NAME = "New Project"
 DEFAULT_DESCRIPTION = "Ai generated SQl and Schema"
 
 
@@ -326,22 +285,18 @@ class SchemaProject(models.Model):
             self.slug = f"{self.user_id}-{uuid.uuid4().hex[:12]}"
 
         if self.schema_json and (not self.name or self.name == DEFAULT_PROJECT_NAME):
+            # Imported here: core.utils imports this module.
+            from core.utils import generate_project_title
+
             try:
-                # Load the entire schema JSON (no picking tables, no restructuring)
-                schema_data = json.loads(self.schema_json)
+                schema_text = json.dumps(json.loads(self.schema_json), indent=2)
+            except ValueError:
+                schema_text = None
+                logger.exception("Schema project has invalid schema JSON; title not generated")
 
-                clean_schema_for_ai = json.dumps(schema_data, indent=2)
-
-                title_prompt = AI_SQL_TITLE_PROMPT.format(schema=clean_schema_for_ai)
-
-                result = title_model.invoke(title_prompt)
-
-                self.name = result.name.strip()
-                self.description = result.description.strip()
-
-            except Exception:
-                # The project still saves with its current name.
-                logger.exception("Schema project title generation failed")
+            title = generate_project_title(schema_text) if schema_text else None
+            if title:
+                self.name, self.description = title
 
         super().save(*args, **kwargs)
 
