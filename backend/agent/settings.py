@@ -26,6 +26,11 @@ if env_file.exists():
     load_dotenv(env_file)
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+
+# Fernet key that encrypts saved database connection strings. Unset means they
+# are stored as plain text. Losing it makes saved connections unreadable.
+# See core/fields.py.
+DSN_ENCRYPTION_KEY = os.getenv("DSN_ENCRYPTION_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 # Quick-start development settings - unsuitable for production

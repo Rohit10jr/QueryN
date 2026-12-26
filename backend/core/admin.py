@@ -85,9 +85,19 @@ class ChatSessionAdmin(ModelAdmin):
 class ConnectionAdmin(ModelAdmin):
     list_display = ("id", "name", "type", "database", "user", "is_sample", "created_at")
     list_display_links = ("id", "name")
-    search_fields = ("id", "name", "database", "dsn", "user__email")
+    # The DSN holds a database password: it is not searchable (it is stored
+    # encrypted) and is shown masked and read-only.
+    search_fields = ("id", "name", "database", "user__email")
     list_filter = ("type", "is_sample", "created_at")
-    readonly_fields = ("id", "created_at")
+    exclude = ("dsn",)
+    readonly_fields = ("id", "masked_dsn", "created_at")
+
+    @admin.display(description="DSN")
+    def masked_dsn(self, obj):
+        from core.services.connection import mask_dsn
+
+        return mask_dsn(obj.dsn)
+
     ordering = ("-created_at",)
 
 
