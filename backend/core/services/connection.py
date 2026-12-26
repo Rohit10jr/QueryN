@@ -26,7 +26,8 @@ import pyreadstat
 from django.conf import settings
 from langchain_community.utilities.sql_database import SQLDatabase
 from sqlalchemy import create_engine, inspect
-from sqlalchemy.exc import NoSuchModuleError, OperationalError, ProgrammingError
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError, NoSuchModuleError, OperationalError, ProgrammingError
 
 from core.models import Connection
 
@@ -67,6 +68,43 @@ class ConnectionError(Exception):
     """Raised when a database connection cannot be established."""
 
     pass
+
+
+# ── Keeping the database password out of API responses ─────────────
+#
+# A DSN holds the password of a user's database. Responses carry the DSN with
+# the password replaced by this mask, so it never reaches the browser.
+PASSWORD_MASK = "***"
+
+
+def mask_dsn(dsn: str) -> str:
+    """The DSN with its password replaced by PASSWORD_MASK."""
+    try:
+        return make_url(dsn).render_as_string(hide_password=True)
+    except ArgumentError:
+        return dsn
+
+
+def restore_password(new_dsn: str, saved_dsn: str) -> str:
+    """Put the saved password back into an edited DSN that still carries the mask.
+
+    The edit form shows the masked DSN. A user who changes, say, the database
+    name sends the mask back as the password, meaning "keep the saved one".
+    The saved password is reused only while host, port and user are unchanged:
+    otherwise someone with access to the account could point the connection at
+    a server of their own and collect the password from it.
+    """
+    try:
+        new, saved = make_url(new_dsn), make_url(saved_dsn)
+    except ArgumentError:
+        return new_dsn  # not a URL; connecting will report it
+    if new.password != PASSWORD_MASK:
+        return new_dsn
+    if (new.host, new.port, new.username) != (saved.host, saved.port, saved.username):
+        raise ConnectionError(
+            "Enter the database password again when changing the host, port or user."
+        )
+    return new.set(password=saved.password).render_as_string(hide_password=False)
 
 
 class ConnectionService:
@@ -374,7 +412,7 @@ class ConnectionService:
     def update_connection(connection: Connection, data: dict) -> Connection:
         """Update a connection's name, DSN, or options."""
         if "dsn" in data and data["dsn"]:
-            new_dsn = data["dsn"]
+            new_dsn = restore_password(data["dsn"], connection.dsn)
 
             # Check duplicate (allow same connection to keep its own DSN)
             existing = (
