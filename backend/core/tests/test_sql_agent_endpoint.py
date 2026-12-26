@@ -162,8 +162,12 @@ def test_a_turn_saves_the_chat_its_results_and_its_token_use(
     saved = {r.type: r for r in Result.objects.filter(thread_id=thread_id)}
     assert json.loads(saved["SQL_QUERY_STRING"].content) == {"sql": SQL, "for_chart": True}
     assert json.loads(saved["CHART_GENERATION_RESULT"].content) == {
-        "chartjs_json": '{"type": "bar"}'
+        "chartjs_json": '{"type": "bar"}',
+        "chart_type": "bar",
     }
+    # Chart -> run result -> query, the chain the chart refresh route follows.
+    assert saved["CHART_GENERATION_RESULT"].linked_id == saved["SQL_QUERY_RUN_RESULT"].id
+    assert saved["SQL_QUERY_RUN_RESULT"].linked_id == saved["SQL_QUERY_STRING"].id
     # The ids sent to the client are the ids of the saved rows.
     assert {e["result_id"] for e in events if e["type"] == "result"} == {
         str(r.id) for r in saved.values()
