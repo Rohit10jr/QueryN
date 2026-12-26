@@ -160,6 +160,21 @@ test.describe('signed in', () => {
 		expect(unhandled).toEqual([]);
 	});
 
+	test('a database password is shown masked, in the list and in the edit dialog', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/connections');
+
+		const masked = 'postgresql://analyst:***@db.example.com:5432/warehouse';
+		await expect(page.getByText(masked)).toBeVisible();
+
+		const row = page.locator('div.border', { hasText: 'Warehouse' }).first();
+		await row.getByTitle('Edit').click();
+		await expect(page.getByLabel('DSN')).toHaveValue(masked);
+		await expect(page.getByText('The password is hidden.')).toBeVisible();
+		await evidence(page, 'connection-edit-dialog--user');
+		expect(unhandled).toEqual([]);
+	});
+
 	test('a schema project shows its tables and diagram', async ({ page }) => {
 		const unhandled = await mockApi(page);
 		await page.goto(`/schema/${ids.schemaSlug}`);

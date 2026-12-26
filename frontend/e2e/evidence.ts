@@ -17,6 +17,7 @@ export const SHOTS = [
 	'chat-answer--user',
 	'chat-history--user',
 	'connections--user',
+	'connection-edit-dialog--user',
 	'schema-project--user',
 	'schema-diagram--user',
 	'settings-account--user',

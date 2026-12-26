@@ -186,7 +186,14 @@ class FileConnectionCreateSerializer(serializers.Serializer):
 
 
 class ConnectionOutSerializer(serializers.ModelSerializer):
-    """Serializes a Connection for API responses."""
+    """Serializes a Connection for API responses, with the DSN's password masked."""
+
+    dsn = serializers.SerializerMethodField()
+
+    def get_dsn(self, obj) -> str:
+        from core.services.connection import mask_dsn
+
+        return mask_dsn(obj.dsn)
 
     class Meta:
         model = Connection

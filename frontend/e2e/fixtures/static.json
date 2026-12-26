@@ -17,6 +17,17 @@
     "is_sample": true,
     "options": {},
     "created_at": "2026-01-01T00:00:00Z"
+   },
+   {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "name": "Warehouse",
+    "dsn": "postgresql://analyst:***@db.example.com:5432/warehouse",
+    "database": "warehouse",
+    "type": "postgresql",
+    "dialect": "postgresql",
+    "is_sample": false,
+    "options": {},
+    "created_at": "2026-01-02T00:00:00Z"
    }
   ]
  },
