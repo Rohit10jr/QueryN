@@ -29,6 +29,7 @@ from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, NoSuchModuleError, OperationalError, ProgrammingError
 
+from core.fields import dsn_fingerprint
 from core.models import Connection
 
 logger = logging.getLogger(__name__)
@@ -238,7 +239,7 @@ class ConnectionService:
             connection_type = dialect
 
         # Check for duplicate
-        if Connection.objects.filter(user=user, dsn=final_dsn).exists():
+        if Connection.objects.filter(user=user, dsn_hash=dsn_fingerprint(final_dsn)).exists():
             raise ConnectionError("A connection with this DSN already exists.")
 
         options = ConnectionService.introspect_schema(db)
@@ -416,7 +417,7 @@ class ConnectionService:
 
             # Check duplicate (allow same connection to keep its own DSN)
             existing = (
-                Connection.objects.filter(user=connection.user, dsn=new_dsn)
+                Connection.objects.filter(user=connection.user, dsn_hash=dsn_fingerprint(new_dsn))
                 .exclude(id=connection.id)
                 .first()
             )

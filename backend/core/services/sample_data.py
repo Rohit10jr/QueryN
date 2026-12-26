@@ -14,6 +14,7 @@ import logging
 from django.conf import settings
 from django.db import transaction
 
+from core.fields import dsn_fingerprint
 from core.models import Connection
 
 logger = logging.getLogger(__name__)
@@ -42,8 +43,9 @@ def provision_sample_connections(user) -> int:
             dsn = f"sqlite:///{path}"
             _, created = Connection.objects.get_or_create(
                 user=user,
-                dsn=dsn,
+                dsn_hash=dsn_fingerprint(dsn),
                 defaults={
+                    "dsn": dsn,
                     "name": sample["name"],
                     "database": sample["database"],
                     "type": sample["type"],
