@@ -43,20 +43,6 @@ def test_no_retired_model_is_configured():
     assert not configured & RETIRED
 
 
-def test_sql_graph_default_model_is_supported(monkeypatch, mocker):
-    from core.services import sql_graph
-
-    monkeypatch.delenv("SQL_AGENT_MODEL", raising=False)
-    mocker.patch.object(sql_graph.ConnectionService, "get_sql_database")
-    mocker.patch.object(sql_graph, "build_sql_tools", return_value=[])
-    fake_groq = mocker.patch.object(sql_graph, "ChatGroq")
-
-    connection = mocker.MagicMock(dialect="sqlite", type="sqlite")
-    sql_graph.build_sql_agent(connection)
-
-    assert fake_groq.call_args.kwargs["model"] in sql_agent.SUPPORTED_MODELS
-
-
 def test_client_model_picker_matches_backend():
     picker = Path(__file__).resolve().parents[3] / "frontend/src/components/model-picker.tsx"
     ids = re.findall(r"\{ id: '([^']+)'", picker.read_text(encoding="utf-8"))

@@ -24,8 +24,6 @@ from .sql_views import (
     ChartRefreshView,
     ExportCSVView,
     RunSQLView,
-    SQLConversationCreateView,
-    SQLQueryView,
     SQLResultUpdateView,
     ThreadResultsView,
 )
@@ -83,10 +81,9 @@ urlpatterns = [
     path(
         "memories/<str:memory_id>/", memory_views.MemoryDetailView.as_view(), name="memory_detail"
     ),
-    # SQL Conversations
+    # SQL agent
     path("sql-agent/", SqlAgent.as_view(), name="sql_agent"),
-    path("sql-conversation/", SQLConversationCreateView.as_view(), name="sql_conversation_create"),
-    path("conversation/<str:thread_id>/query/", SQLQueryView.as_view(), name="sql_query"),
+    # Saved results of a SQL chat (queries, run results, charts)
     path(
         "conversation/<str:thread_id>/results/", ThreadResultsView.as_view(), name="thread_results"
     ),

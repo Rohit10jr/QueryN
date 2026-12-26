@@ -1,10 +1,40 @@
-"""Views for SQL agent conversations — streaming queries, manual SQL execution, and CSV export."""
+"""Saved-result features of a SQL chat: list, run SQL, edit, refresh chart, CSV.
+
+Status: backend only. No client screen calls these five routes yet. The
+client receives the result ids they need but does not use them. They are kept
+for a results panel (editable SQL, refreshable charts, CSV download).
+
+Where the data comes from:
+    While the SQL agent (`sql_agent.py`) answers, it stores a `Result` row for
+    each query it writes (SQL_QUERY_STRING), each successful run
+    (SQL_QUERY_RUN_RESULT) and each chart (CHART_GENERATION_RESULT), and sends
+    each row's id to the client in a `result` event of the stream.
+
+Routes:
+    GET   /api/conversation/<thread_id>/results/   ThreadResultsView
+    POST  /api/conversation/<thread_id>/run-sql/   RunSQLView
+    PATCH /api/result/sql/<result_id>/             SQLResultUpdateView
+    PATCH /api/result/chart/<result_id>/refresh/   ChartRefreshView
+    GET   /api/result/<result_id>/export-csv/      ExportCSVView
+
+Rules that hold for all of them:
+    - The caller must be signed in and own the chat. A `Result` row has a
+      thread id and no user, so ownership is resolved through the chat with
+      that thread id (`_owned_result`).
+    - SQL always runs through `execute_sql_query`, which allows reads only.
+    - Queries run against the database connection linked to the chat.
+
+Known limitation:
+    The agent links a chart to its run result, while SQLResultUpdateView and
+    ChartRefreshView expect a chart linked to its query. Until the two agree,
+    chart refresh answers "Linked SQL result not found" for agent-made charts
+    and editing a query does not update its chart.
+"""
 
 import csv
 import json
 import logging
 from io import StringIO
-from uuid import uuid4
 
 from django.http import StreamingHttpResponse
 from rest_framework import status
@@ -12,125 +42,41 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.models import ChatSession, Connection, Result
+from core.models import ChatSession, Result
 from core.serializers import ResultOutSerializer
 from core.services.connection import ConnectionError, ConnectionService
-from core.services.sql_graph import run_sql_agent_sync
 from core.services.sql_toolkit import ChartType, execute_sql_query, fill_chart_with_data
 
 logger = logging.getLogger(__name__)
 
 
-class SQLQueryView(APIView):
-    """POST /api/conversation/<thread_id>/query/ — Takes a natural-language SQL question for a conversation, runs the SQL agent on that conversation’s linked database, stores structured results, and returns the generated events."""
+def _owned_result(user, result_id, result_type):
+    """Return (result, chat) for a saved result of this type in one of the user's chats.
 
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request, thread_id):
-        query = request.data.get("query")
-        secure_data = request.data.get("secure_data", True)
-
-        if not query:
-            return Response({"error": "query is required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        # Get or create the chat session
-        try:
-            chat = ChatSession.objects.get(thread_id=thread_id, user=request.user)
-        except ChatSession.DoesNotExist:
-            return Response({"error": "Conversation not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        if not chat.connection:
-            return Response(
-                {"error": "This conversation has no database connection"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        connection = chat.connection
-
-        # ── Non-streaming debug mode ────────────────────────────
-        # Collects all events and returns as a single JSON response.
-        # Switch back to streaming once confirmed working.
-        try:
-            events = []
-            for event_type, data in run_sql_agent_sync(
-                connection=connection,
-                query=query,
-                thread_id=thread_id,
-                secure_data=secure_data,
-            ):
-                events.append({"event": event_type, "data": data})
-
-                # Store structured results in DB
-                if event_type == "result":
-                    Result.objects.create(
-                        thread_id=thread_id,
-                        content=json.dumps(data["content"]),
-                        type=data["type"],
-                    )
-
-            return Response({"events": events})
-
-        except Exception as e:
-            logger.exception("Error in SQL query")
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-        # ── Streaming mode (uncomment when ready) ───────────────
-        # def stream_generator():
-        #     try:
-        #         for event_type, data in run_sql_agent_sync(
-        #             connection=connection,
-        #             query=query,
-        #             thread_id=thread_id,
-        #             secure_data=secure_data,
-        #         ):
-        #             if event_type == "token":
-        #                 payload = json.dumps({"type": "token", "text": data})
-        #                 yield f"data: {payload}\n\n"
-        #
-        #             elif event_type == "tool_start":
-        #                 payload = json.dumps({"type": "tool_start", "name": data["name"], "args": _safe_serialize(data["args"])})
-        #                 yield f"data: {payload}\n\n"
-        #
-        #             elif event_type == "tool_result":
-        #                 payload = json.dumps({"type": "tool_result", "name": data["name"], "content": data["content"][:500]})
-        #                 yield f"data: {payload}\n\n"
-        #
-        #             elif event_type == "result":
-        #                 result = Result.objects.create(
-        #                     thread_id=thread_id,
-        #                     content=json.dumps(data["content"]),
-        #                     type=data["type"],
-        #                 )
-        #                 payload = json.dumps({
-        #                     "type": "result",
-        #                     "result_type": data["type"],
-        #                     "result_id": str(result.id),
-        #                     "content": data["content"],
-        #                 })
-        #                 yield f"data: {payload}\n\n"
-        #
-        #             elif event_type == "done":
-        #                 payload = json.dumps({"type": "done", "text": data})
-        #                 yield f"data: {payload}\n\n"
-        #
-        #         if chat.title in ("New Chat", None, ""):
-        #             title = generate_and_save_title(thread_id, query)
-        #             payload = json.dumps({"type": "title", "thread_id": thread_id, "title": title})
-        #             yield f"data: {payload}\n\n"
-        #
-        #     except Exception as e:
-        #         logger.exception("Error in SQL query stream")
-        #         yield f"data: {json.dumps({'type': 'error', 'error': str(e)})}\n\n"
-        #
-        # response = StreamingHttpResponse(stream_generator(), content_type="text/event-stream")
-        # response["Cache-Control"] = "no-cache"
-        # response["X-Accel-Buffering"] = "no"
-        # return response
+    A `Result` row carries only a thread id, so the owner is the user of the
+    chat with that thread id. Without this check any signed-in user holding a
+    result id could re-run its query against the owner's database. Returns
+    (None, None) both when the result is missing and when it belongs to
+    someone else, so the two cases cannot be told apart from outside.
+    """
+    result = Result.objects.filter(id=result_id, type=result_type).first()
+    if result is None:
+        return None, None
+    chat = ChatSession.objects.filter(thread_id=result.thread_id, user=user).first()
+    if chat is None:
+        return None, None
+    return result, chat
 
 
-# [!!] mostly not required because langchain stores all the tools results as well.
 class ThreadResultsView(APIView):
-    """GET /api/conversation/<thread_id>/results/ —  Returns all saved Result records for a given conversation thread in chronological order."""
+    """List everything the agent saved in one chat.
+
+    GET /api/conversation/<thread_id>/results/
+
+    Returns the chat's `Result` rows (queries, run results, charts), oldest
+    first, as `{"data": [...]}`. 404 if the chat is not the caller's.
+    Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -148,10 +94,18 @@ class ThreadResultsView(APIView):
         )
 
 
-# [!!] check how to do this in langchain DB,
-# decide if this is required or not
 class RunSQLView(APIView):
-    """POST /api/conversation/<thread_id>/run-sql/ — Executes a raw read-only SQL query directly against the database linked to a conversation and returns columns and rows."""
+    """Run SQL typed by the user against the chat's database.
+
+    POST /api/conversation/<thread_id>/run-sql/
+    Body: `sql` (required), `linked_id` (optional, echoed back so a client can
+    match the answer to the result it belongs to).
+
+    Returns `{"data": {"columns", "rows", "linked_id"}}`. Nothing is saved.
+    Only reads are allowed; a write statement, a failed query or a chat
+    without a connection gives 400. 404 if the chat is not the caller's.
+    Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -193,51 +147,19 @@ class RunSQLView(APIView):
             )
 
 
-# [!!] not required, we will create thread id directly in main view
-class SQLConversationCreateView(APIView):
-    """POST /api/sql-conversation/ — Creates a new chat session linked to one of the user’s saved database connections and returns its thread_id"""
-
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        connection_id = request.data.get("connection_id")
-        name = request.data.get("name", "New Chat")
-
-        if not connection_id:
-            return Response(
-                {"error": "connection_id is required"}, status=status.HTTP_400_BAD_REQUEST
-            )
-
-        try:
-            connection = Connection.objects.get(id=connection_id, user=request.user)
-        except Connection.DoesNotExist:
-            return Response({"error": "Connection not found"}, status=status.HTTP_404_NOT_FOUND)
-
-        # thread_id = uuid4().hex[:12]
-        thread_id = uuid4()
-        chat = ChatSession.objects.create(
-            user=request.user,
-            thread_id=thread_id,
-            connection=connection,
-            title=name,
-        )
-
-        return Response(
-            {
-                "data": {
-                    "thread_id": chat.thread_id,
-                    "connection_id": str(connection.id),
-                    "title": chat.title,
-                    "created_at": chat.created_at.isoformat(),
-                }
-            },
-            status=status.HTTP_201_CREATED,
-        )
-
-
-# [!!] mostly not required
 class SQLResultUpdateView(APIView):
-    """PATCH /api/result/sql/<id>/ — Updates a saved SQL query string result and can optionally rerun it to refresh a linked chart."""
+    """Replace the SQL of a saved query.
+
+    PATCH /api/result/sql/<result_id>/
+    Body: `sql` (required), `for_chart` (optional; also refresh the chart
+    drawn from this query).
+
+    Stores the new SQL on the SQL_QUERY_STRING row and returns the row. The
+    SQL is not run here unless `for_chart` is set. 404 if the result is not
+    in one of the caller's chats.
+    The chart part does not work for agent-made charts yet: see the known
+    limitation in the module docstring. Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -248,9 +170,8 @@ class SQLResultUpdateView(APIView):
         if not sql:
             return Response({"error": "sql is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            result = Result.objects.get(id=result_id, type=Result.ResultType.SQL_QUERY_STRING)
-        except Result.DoesNotExist:
+        result, _chat = _owned_result(request.user, result_id, Result.ResultType.SQL_QUERY_STRING)
+        if result is None:
             return Response({"error": "SQL result not found"}, status=status.HTTP_404_NOT_FOUND)
 
         # Update the stored SQL
@@ -322,18 +243,25 @@ class SQLResultUpdateView(APIView):
             return None
 
 
-# [!!] for now, not required
 class ChartRefreshView(APIView):
-    """PATCH /api/result/chart/<id>/refresh/ — Re-runs the SQL behind a saved chart result and updates the chart JSON with fresh database data."""
+    """Redraw a saved chart with the database's current data.
+
+    PATCH /api/result/chart/<result_id>/refresh/
+
+    Re-runs the query behind the chart, fills the chart config with the new
+    rows, saves it and returns `{"data": {"chartjs_json", "created_at"}}`.
+    404 if the chart is not in one of the caller's chats.
+    Does not work for agent-made charts yet: see the known limitation in the
+    module docstring. Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, result_id):
-        try:
-            chart_result = Result.objects.get(
-                id=result_id, type=Result.ResultType.CHART_GENERATION_RESULT
-            )
-        except Result.DoesNotExist:
+        chart_result, chat = _owned_result(
+            request.user, result_id, Result.ResultType.CHART_GENERATION_RESULT
+        )
+        if chart_result is None:
             return Response({"error": "Chart result not found"}, status=status.HTTP_404_NOT_FOUND)
 
         chart_content = json.loads(chart_result.content)
@@ -355,9 +283,7 @@ class ChartRefreshView(APIView):
 
         sql_content = json.loads(sql_result.content)
 
-        # Get the database connection
-        chat = ChatSession.objects.filter(thread_id=chart_result.thread_id).first()
-        if not chat or not chat.connection:
+        if not chat.connection:
             return Response(
                 {"error": "No database connection found"}, status=status.HTTP_400_BAD_REQUEST
             )
@@ -393,23 +319,29 @@ class ChartRefreshView(APIView):
             )
 
 
-# [!!] check how to do this with the Langchain Message DB
 class ExportCSVView(APIView):
-    """GET /api/result/<id>/export-csv/ — Re-executes a saved SQL query and streams the current result as a downloadable CSV file."""
+    """Download the current result of a saved query as a CSV file.
+
+    GET /api/result/<result_id>/export-csv/
+
+    Re-runs the saved SQL (it does not replay the rows the agent saw) and
+    streams a header row and the data rows as `export_<id>.csv`. Long text
+    values are shortened by `execute_sql_query`, as they are for the agent.
+    404 if the result is not in one of the caller's chats; 400 if the chat
+    has no connection or the query fails. Not called by the client yet.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request, result_id):
-        try:
-            result = Result.objects.get(id=result_id, type=Result.ResultType.SQL_QUERY_STRING)
-        except Result.DoesNotExist:
+        result, chat = _owned_result(request.user, result_id, Result.ResultType.SQL_QUERY_STRING)
+        if result is None:
             return Response({"error": "SQL result not found"}, status=status.HTTP_404_NOT_FOUND)
 
         content = json.loads(result.content)
         sql = content["sql"]
 
-        chat = ChatSession.objects.filter(thread_id=result.thread_id).first()
-        if not chat or not chat.connection:
+        if not chat.connection:
             return Response(
                 {"error": "No database connection found"}, status=status.HTTP_400_BAD_REQUEST
             )
@@ -448,12 +380,3 @@ class ExportCSVView(APIView):
             return Response(
                 {"error": f"CSV export failed: {e}"}, status=status.HTTP_400_BAD_REQUEST
             )
-
-
-def _safe_serialize(obj):
-    """Safely serialize tool args for JSON output."""
-    try:
-        json.dumps(obj)
-        return obj
-    except (TypeError, ValueError):
-        return str(obj)
