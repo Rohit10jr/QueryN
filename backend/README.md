@@ -112,6 +112,29 @@ API is now at `http://127.0.0.1:8000/api/`. Admin at `http://127.0.0.1:8000/admi
 
 ---
 
+### Saved connection encryption
+
+A saved connection string (DSN) contains the password of a user's database. With `DSN_ENCRYPTION_KEY` set, DSNs are encrypted in the `core_connection` table and never returned to the browser with the password in them.
+
+**Turn it on**
+
+```powershell
+python manage.py encrypt_dsns --generate-key   # prints a new key
+```
+
+Set the printed value as `DSN_ENCRYPTION_KEY` (in `.env` locally, in the host's environment settings when deployed) and restart. From then on every new or edited connection is stored encrypted. Encrypt the ones saved earlier:
+
+```powershell
+python manage.py encrypt_dsns --dry-run   # reports how many rows it would encrypt
+python manage.py encrypt_dsns             # encrypts them; safe to run again
+```
+
+**Keep the key safe.** Without it, encrypted connections cannot be read and users have to add them again. Store a copy outside the host.
+
+**Replace a key.** Set `DSN_ENCRYPTION_KEY` to `new-key,old-key`, restart, run `python manage.py encrypt_dsns --rotate`, then remove the old key.
+
+**Without a key** DSNs are stored as plain text and `python manage.py check --deploy` reports warning `core.W001`.
+
 ## Environment variables
 
 ### Required everywhere
@@ -123,6 +146,7 @@ API is now at `http://127.0.0.1:8000/api/`. Admin at `http://127.0.0.1:8000/admi
 | `DATABASE_URL` | Postgres URL — used by Django ORM (in prod) and LangGraph checkpointer (always) |
 | `GROQ_API_KEY` | LLM provider |
 | `GEMINI_API_KEY` | Embeddings for long-term memory |
+| `DSN_ENCRYPTION_KEY` | Optional, recommended in production. Encrypts saved connection strings. See "Saved connection encryption" |
 
 ### Local-only (when `DEBUG=True`)
 

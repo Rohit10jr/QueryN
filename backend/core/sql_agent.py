@@ -78,8 +78,8 @@ class UserContext:
     # Model name (Groq model id) — picked by the user per-request.
     # Pre-initialised LLMs are looked up by this key in LLMS_WITH_TOOLS.
     model: str = ""
-    # Most recent chart-bound query result, populated by run_sql_query when
-    # for_chart=True and consumed by generate_chart to fill the Chart.js JSON.
+    # Rows of the most recent successful query, kept by run_sql_query and used
+    # by generate_chart to fill the Chart.js JSON.
     last_chart_data: Optional[dict] = None
 
 
@@ -139,15 +139,16 @@ def run_sql_query(
         columns = result["columns"]
         rows = result["rows"]
 
-        # Stash full data so a follow-up generate_chart call can fill the
-        # Chart.js JSON without re-querying. Validation in execute_sql_query
-        # has already enforced 2-column shape for chart queries.
-        if for_chart and chart_type:
-            runtime.context.last_chart_data = {
-                "columns": columns,
-                "rows": rows,
-                "chart_type": chart_type,
-            }
+        # Keep the rows so a following generate_chart call can fill the chart
+        # without running the query again. They are kept for every successful
+        # query, not only when for_chart and chart_type are both set: models
+        # often leave one of them off, and the chart then came out empty.
+        # generate_chart checks the shape before using them.
+        runtime.context.last_chart_data = {
+            "columns": columns,
+            "rows": rows,
+            "chart_type": chart_type,
+        }
 
         if secure_data:
             if rows:
@@ -187,20 +188,28 @@ def generate_chart(
     except KeyError:
         return f"ERROR: Invalid chart type '{chart_type}'. Use: bar, line, doughnut, scatter."
 
-    skeleton = json.dumps(build_chart_config(ct, title))
+    # An error the model can act on is better than a chart with no data in it.
     cached = runtime.context.last_chart_data
-    if cached and cached.get("rows"):
-        try:
-            filled = fill_chart_with_data(
-                skeleton,
-                cached["columns"],
-                cached["rows"],
-                chart_type,
-            )
-            return f"CHART_JSON:{filled}"
-        except Exception as e:
-            logger.warning("fill_chart_with_data failed: %s", e)
-    return f"CHART_JSON:{skeleton}"
+    if not cached or not cached.get("rows"):
+        return (
+            "ERROR: There is no query result to chart. Run run_sql_query first with a "
+            "query that returns exactly 2 columns (labels, values), then call generate_chart."
+        )
+    columns = cached["columns"]
+    if len(columns) != 2:
+        return (
+            f"ERROR: A chart needs exactly 2 columns (labels, values), but the last query "
+            f"returned {len(columns)}: {columns}. Run run_sql_query again selecting only 2 "
+            f"columns, then call generate_chart."
+        )
+
+    skeleton = json.dumps(build_chart_config(ct, title))
+    try:
+        filled = fill_chart_with_data(skeleton, columns, cached["rows"], chart_type)
+    except Exception as e:
+        logger.warning("fill_chart_with_data failed: %s", e)
+        return f"ERROR: The chart could not be built from the last query result: {e}"
+    return f"CHART_JSON:{filled}"
 
 
 # ── LLM & Graph (compiled once, reused per request) ────────────────
@@ -528,6 +537,14 @@ def _safe_serialize(obj: Any) -> Any:
         return str(obj)
 
 
+def _chart_type_of(chart_json: str) -> str:
+    """The chart's type as written in its config; refreshing a chart needs it."""
+    try:
+        return str(json.loads(chart_json).get("type") or "bar")
+    except (ValueError, AttributeError):
+        return "bar"
+
+
 def _extract_token_content(token: Any) -> tuple[str, str]:
     """Returns (kind, text). `kind` is 'reasoning' or 'text'.
 
@@ -643,9 +660,10 @@ class SqlAgent(APIView):
         )
 
         def stream_generator():
-            last_run_result_id: Optional[Any] = (
-                None  # link CHART_GENERATION_RESULT -> SQL_QUERY_RUN_RESULT
-            )
+            # Saved results form a chain the result routes follow back:
+            # chart -> run result -> query.
+            last_sql_result_id: Optional[Any] = None
+            last_run_result_id: Optional[Any] = None
             produced_response = (
                 False  # any AIMessage content this turn? gates ChatSession cleanup on failure
             )
@@ -761,6 +779,7 @@ class SqlAgent(APIView):
                                                         }
                                                     ),
                                                 )
+                                                last_sql_result_id = rec.id
                                                 yield _sse(
                                                     {
                                                         "type": "result",
@@ -801,6 +820,7 @@ class SqlAgent(APIView):
                                             thread_id=thread_id,
                                             type=Result.ResultType.SQL_QUERY_RUN_RESULT,
                                             content=json.dumps({"raw": content}),
+                                            linked_id=last_sql_result_id,
                                         )
                                         last_run_result_id = rec.id
                                         yield _sse(
@@ -817,7 +837,12 @@ class SqlAgent(APIView):
                                         rec = Result.objects.create(
                                             thread_id=thread_id,
                                             type=Result.ResultType.CHART_GENERATION_RESULT,
-                                            content=json.dumps({"chartjs_json": chart_json}),
+                                            content=json.dumps(
+                                                {
+                                                    "chartjs_json": chart_json,
+                                                    "chart_type": _chart_type_of(chart_json),
+                                                }
+                                            ),
                                             linked_id=last_run_result_id,
                                         )
                                         yield _sse(

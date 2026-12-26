@@ -14,6 +14,11 @@ services:
         value: "False"
       - key: SECRET_KEY
         generateValue: true
+      # Fernet key that encrypts saved connection strings. Create it with
+      # `python manage.py encrypt_dsns --generate-key` and enter it in the
+      # dashboard; a generated value is not in the format the key needs.
+      - key: DSN_ENCRYPTION_KEY
+        sync: false
       # Wire DATABASE_URL to the Postgres service below
       - key: DATABASE_URL
         fromDatabase:

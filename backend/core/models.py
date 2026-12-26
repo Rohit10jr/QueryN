@@ -9,6 +9,8 @@ from django.contrib.postgres.search import SearchVectorField
 from django.db import models
 from django.utils import timezone
 
+from .fields import EncryptedDSNField, dsn_fingerprint
+
 logger = logging.getLogger(__name__)
 
 
@@ -87,7 +89,10 @@ class Connection(models.Model):
         on_delete=models.CASCADE,
         related_name="connections",
     )
-    dsn = models.CharField(max_length=500)
+    # Stored encrypted; reads as the plain DSN. See core/fields.py.
+    dsn = EncryptedDSNField()
+    # Fingerprint of the DSN, set on save. Used wherever DSNs are compared.
+    dsn_hash = models.CharField(max_length=64, editable=False)
     database = models.CharField(max_length=255)
     name = models.CharField(max_length=255)
     type = models.CharField(max_length=20, choices=ConnectionType.choices)
@@ -97,8 +102,14 @@ class Connection(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("user", "dsn")
+        unique_together = ("user", "dsn_hash")
         ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        self.dsn_hash = dsn_fingerprint(self.dsn)
+        if kwargs.get("update_fields") is not None and "dsn" in kwargs["update_fields"]:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "dsn_hash"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} ({self.type})"
