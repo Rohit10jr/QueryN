@@ -93,7 +93,7 @@ def execute_sql_query(
 # ── Chart Config Builder ────────────────────────────────────────────
 
 
-def _build_chart_config(chart_type: ChartType, title: str) -> dict:
+def build_chart_config(chart_type: ChartType, title: str) -> dict:
     """Build a Chart.js config template. Data will be filled in by the frontend or result service."""
     base = {
         "type": chart_type.value,
