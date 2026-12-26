@@ -325,8 +325,8 @@ class ExportCSVView(APIView):
     GET /api/result/<result_id>/export-csv/
 
     Re-runs the saved SQL (it does not replay the rows the agent saw) and
-    streams a header row and the data rows as `export_<id>.csv`. Long text
-    values are shortened by `execute_sql_query`, as they are for the agent.
+    streams a header row and the data rows as `export_<id>.csv`, with values
+    in full.
     404 if the result is not in one of the caller's chats; 400 if the chat
     has no connection or the query fails. Not called by the client yet.
     """
@@ -348,7 +348,7 @@ class ExportCSVView(APIView):
 
         try:
             db = ConnectionService.get_sql_database(chat.connection)
-            query_data = execute_sql_query(db, sql)
+            query_data = execute_sql_query(db, sql, truncate=False)
 
             def csv_generator():
                 buffer = StringIO()

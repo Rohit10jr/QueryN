@@ -140,3 +140,15 @@ def test_run_sql_returns_rows_and_refuses_writes(authed_client, owner_chat):
 )
 def test_the_old_agent_routes_are_gone(authed_client, path):
     assert authed_client.post(path, {}, format="json").status_code == 404
+
+
+@pytest.mark.django_db
+def test_csv_export_keeps_long_values_in_full(authed_client, owner_chat, tmp_path):
+    long_name = "x" * 300
+    with sqlite3.connect(tmp_path / "shop.sqlite") as db:
+        db.execute("INSERT INTO items VALUES (?, 1)", (long_name,))
+
+    response = authed_client.get(f"/api/result/{owner_chat['sql'].id}/export-csv/")
+
+    body = b"".join(response.streaming_content).decode()
+    assert f"{long_name},1" in body.splitlines()
