@@ -8,6 +8,7 @@ truncate_value(content, length) - Shorten long string values.
 
 import json
 import logging
+import re
 from enum import StrEnum
 from typing import Any, Optional
 
@@ -33,34 +34,102 @@ def truncate_value(content: Any, length: int = 200) -> Any:
     return content[: length - 3] + "..."
 
 
-FORBIDDEN_KEYWORDS = {
-    "INSERT",
-    "UPDATE",
-    "DELETE",
-    "DROP",
-    "ALTER",
-    "TRUNCATE",
-    "CREATE",
-    "REPLACE",
-    "MERGE",
-    "GRANT",
-    "REVOKE",
-}
+# ── Read-only check ─────────────────────────────────────────────────
+#
+# Every query the agent or a user runs against a connected database passes
+# through validate_read_only first. The databases belong to users, and the SQL
+# is written by a model or typed into a request, so nothing that can change
+# data may get through. The check is deliberately strict: when it cannot be
+# sure, it refuses, and the caller sees an error it can correct.
+#
+# It is a text check, not a SQL parser. It cannot see what a database function
+# does once called, so a read-only database user remains the stronger defence.
+
+# The only words a query may start with.
+READ_STARTS = frozenset({"SELECT", "WITH", "SHOW", "DESCRIBE", "DESC", "EXPLAIN", "VALUES"})
+
+# Words that may not appear anywhere outside a quoted value. This is what stops
+# a write hidden behind a read, such as `WITH x AS (...) DELETE ...`,
+# `EXPLAIN ANALYZE UPDATE ...` or `SELECT ... INTO new_table`.
+FORBIDDEN_KEYWORDS = frozenset(
+    {
+        "INSERT",
+        "UPDATE",
+        "DELETE",
+        "DROP",
+        "ALTER",
+        "TRUNCATE",
+        "CREATE",
+        "MERGE",
+        "GRANT",
+        "REVOKE",
+        "INTO",
+        "CALL",
+        "EXEC",
+        "EXECUTE",
+        "COPY",
+        "ATTACH",
+        "DETACH",
+        "VACUUM",
+        "PRAGMA",
+    }
+)
+
+# Comments, backslashes, dollar signs and square brackets change where a quoted
+# value ends, and the rules differ between databases. A query containing any of
+# them is checked as raw text, with nothing treated as a quoted value.
+_AMBIGUOUS_QUOTING = re.compile(r"--|/\*|#|\\|\$|\[")
+# 'text', "name" and `name`, with a doubled quote as the escape.
+_QUOTED = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|`(?:[^`]|``)*`")
+_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def validate_read_only(query: str) -> None:
-    """Raise ValueError if the query is not a read-only SELECT statement."""
-    first_keyword = query.strip().split()[0].upper() if query.strip() else ""
-    if first_keyword in FORBIDDEN_KEYWORDS:
+    """Raise ValueError unless the query is a single read-only statement."""
+    if not query or not query.strip():
+        raise ValueError("The query is empty.")
+
+    if _AMBIGUOUS_QUOTING.search(query):
+        code = query
+    else:
+        code = _QUOTED.sub("''", query)
+        if "'" in code.replace("''", "") or '"' in code or "`" in code:
+            raise ValueError("The query has an unclosed quote.")
+
+    # One statement only: a semicolon may only end the query.
+    if ";" in code.strip().rstrip(";"):
         raise ValueError(
-            f"{first_keyword} statements are not allowed. Only SELECT queries are permitted."
+            "Only one statement is allowed per query. Remove the semicolon and anything after it."
+        )
+
+    words = [w.upper() for w in _WORD.findall(code)]
+    if not words or words[0] not in READ_STARTS:
+        raise ValueError(
+            f"{words[0] if words else 'This'} statements are not allowed. "
+            "Only read-only queries (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN) are permitted."
+        )
+
+    forbidden = sorted(FORBIDDEN_KEYWORDS.intersection(words))
+    if forbidden:
+        raise ValueError(
+            f"{forbidden[0]} is not allowed. Only read-only queries are permitted. "
+            "If this is a column or table name, wrap it in double quotes; "
+            "if it is in a comment, remove the comment."
         )
 
 
 def execute_sql_query(
-    db: SQLDatabase, query: str, for_chart: bool = False, chart_type: Optional[ChartType] = None
+    db: SQLDatabase,
+    query: str,
+    for_chart: bool = False,
+    chart_type: Optional[ChartType] = None,
+    truncate: bool = True,
 ) -> dict:
-    """Execute SQL and return {"columns": [...], "rows": [...]}."""
+    """Execute SQL and return {"columns": [...], "rows": [...]}.
+
+    Long text values are shortened by default, which keeps the model's input
+    small. Pass truncate=False where the caller needs the full values.
+    """
     validate_read_only(query)
 
     with db._engine.connect() as conn:
@@ -68,10 +137,7 @@ def execute_sql_query(
         columns = list(result.keys())
         rows = [list(row) for row in result.fetchall()]
 
-    # Truncate long string values
-    truncated_rows = []
-    for row in rows:
-        truncated_rows.append([truncate_value(cell) for cell in row])
+    truncated_rows = [[truncate_value(cell) if truncate else cell for cell in row] for row in rows]
 
     if for_chart and chart_type in (
         ChartType.bar,
