@@ -365,36 +365,6 @@ def password_change(request):
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-# def password_change(request):
-#     user = request.user
-
-#     serializer = PasswordChangeSerializer(data=request.data)
-#     if serializer.is_valid():
-#         old_password = serializer.validated_data['old_password']
-#         new_password = serializer.validated_data['new_password1']
-
-#         if not user.check_password(old_password):
-#             return Response(
-#                 {"old_password": ["Old password is incorrect."]},
-#                 status=status.HTTP_400_BAD_REQUEST
-#             )
-
-#         user.set_password(new_password)
-#         user.save()
-
-#         # Invalidate all existing refresh tokens
-#         from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
-#         for token in OutstandingToken.objects.filter(user=user):
-#             BlacklistedToken.objects.get_or_create(token=token)
-
-#         return Response(
-#             {"message": "Password changed successfully. Please log in again."},
-#             status=status.HTTP_200_OK
-#         )
-
-#     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
 def _chat_checkpointer():
     """The checkpointer that stores SQL agent conversations.
 
