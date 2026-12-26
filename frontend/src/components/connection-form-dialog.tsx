@@ -251,6 +251,13 @@ export function ConnectionFormDialog({
                   value={dsn}
                   onChange={(e) => setDsn(e.target.value)}
                 />
+                {dsn.includes(":***@") && (
+                  <p className="text-xs text-muted-foreground">
+                    The password is hidden. Leave *** in place to keep the
+                    saved password, or replace it to set a new one. Changing
+                    the host, port or user requires typing the password again.
+                  </p>
+                )}
                 {dsn !== originalDsn && (
                   <p className="text-xs text-amber-600">
                     Changing the DSN re-introspects the schema; your table

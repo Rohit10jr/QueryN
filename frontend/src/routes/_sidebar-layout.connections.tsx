@@ -188,7 +188,7 @@ function ConnectionRow({ connection, onEdit, onDelete, onRefresh, refreshing, de
 					</span>
 				</div>
 				<p className='text-xs text-muted-foreground truncate font-mono mt-0.5'>
-					{maskDsn(connection.dsn)}
+					{connection.dsn}
 				</p>
 			</div>
 
@@ -212,16 +212,4 @@ function ConnectionRow({ connection, onEdit, onDelete, onRefresh, refreshing, de
 			</div>
 		</div>
 	);
-}
-
-/**
- * Hide credentials in DSN for display: postgresql://user:****@host:5432/db
- */
-function maskDsn(dsn: string): string {
-	try {
-		// Replace `://anything:secret@` with `://anything:****@`
-		return dsn.replace(/(:\/\/)([^:@/]+):([^@/]+)@/, '$1$2:****@');
-	} catch {
-		return dsn;
-	}
 }
