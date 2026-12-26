@@ -96,9 +96,6 @@ ipython_config.py
 # PEP 582; used by e.g. pdm
 __pypackages__/
 
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
 
 # SageMath parsed files
 *.sage.py

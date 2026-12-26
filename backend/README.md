@@ -19,7 +19,6 @@ Both agents stream tokens, tool calls, and results to the frontend over SSE. The
 | Database | PostgreSQL 16+ with `pgvector` extension |
 | State persistence | LangGraph `PostgresSaver` (checkpointer) + `PostgresStore` (long-term memory) |
 | Auth | JWT via `djangorestframework_simplejwt`, custom email-based user model |
-| Async tasks (optional) | Celery + Redis |
 | Static files | WhiteNoise (for admin + DRF browsable API) |
 | Streaming | Server-Sent Events (`StreamingHttpResponse`) |
 | Web server (prod) | gunicorn |
