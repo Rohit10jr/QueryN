@@ -31,12 +31,14 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 
+from core.model_config import EMBEDDING_DIMS, EMBEDDING_MODEL, MEMORY_MODEL
+
 logger = logging.getLogger(__name__)
 
 # Embedding width. MUST match what the model returns AND the pgvector column.
 # gemini-embedding-001 defaults to 3072 dims, so output_dimensionality is
 # pinned to this value below. Change one → change both, recreate the table.
-EMBED_DIMS = 1536
+EMBED_DIMS = EMBEDDING_DIMS
 
 # A new fact is skipped as a duplicate when an existing memory scores above
 # this cosine similarity against it.
@@ -53,7 +55,7 @@ _pool = ConnectionPool(
 )
 
 _embeddings = GoogleGenerativeAIEmbeddings(
-    model="gemini-embedding-001",
+    model=EMBEDDING_MODEL,
     google_api_key=settings.GEMINI_API_KEY,
     output_dimensionality=EMBED_DIMS,
 )
@@ -65,7 +67,7 @@ store = PostgresStore(
 
 # Small, cheap LLM used only to extract durable facts from a finished turn.
 _extractor_llm = ChatGroq(
-    model="openai/gpt-oss-120b",
+    model=MEMORY_MODEL,
     temperature=0.0,
     max_tokens=512,
     api_key=settings.GROQ_API_KEY,

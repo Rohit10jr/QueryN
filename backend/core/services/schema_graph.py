@@ -31,6 +31,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 from typing_extensions import Annotated, TypedDict
 
+from core.model_config import AGENT_MODELS, DEFAULT_AGENT_MODEL, SUMMARIZE_MODEL
 from core.services import memory as ltm
 
 try:
@@ -42,12 +43,8 @@ logger = logging.getLogger(__name__)
 
 # ── Tunables ────────────────────────────────────────────────────────────────
 # Models the schema agent exposes — mirrors the frontend model picker.
-SUPPORTED_MODELS = (
-    "openai/gpt-oss-120b",
-    "qwen/qwen3.8-27b",
-)
-DEFAULT_MODEL = "openai/gpt-oss-120b"
-SUMMARIZE_MODEL = "openai/gpt-oss-120b"
+SUPPORTED_MODELS = AGENT_MODELS
+DEFAULT_MODEL = DEFAULT_AGENT_MODEL
 
 MAX_TOKENS_BEFORE_SUMMARY = 2500
 KEEP_RECENT_MESSAGES = 10
