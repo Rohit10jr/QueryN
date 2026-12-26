@@ -71,7 +71,7 @@ from core.services.schema_graph import (
     pg_checkpointer,
     schema_agent,
 )
-from core.tasks import persist_schema_project
+from core.services.schema_project import persist_schema_project
 from core.utils import generate_chat_title
 
 logger = logging.getLogger(__name__)

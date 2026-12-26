@@ -27,8 +27,6 @@ htmlcov/
 # Logs + runtime artifacts
 logs/
 *.log
-celerybeat-schedule
-celerybeat.pid
 dump.rdb
 
 # Django collected static + uploaded media (rebuilt inside the image)

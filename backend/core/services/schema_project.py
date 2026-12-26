@@ -1,6 +1,6 @@
-from celery import shared_task
+"""Saving what the schema agents produce onto a schema project."""
 
-from .models import SchemaProject
+from core.models import SchemaProject
 
 
 def persist_schema_project(
@@ -13,8 +13,7 @@ def persist_schema_project(
 ):
     """Write the agent's structured outputs onto a SchemaProject row.
 
-    Plain function so callers can run it synchronously (e.g. from inside the
-    streaming view) without needing a Celery worker + result backend.
+    Called by the streaming views once a turn has produced a schema.
     """
     try:
         project = SchemaProject.objects.get(id=project_id)
@@ -32,23 +31,3 @@ def persist_schema_project(
         project.variants = {}
 
     project.save()
-
-
-@shared_task
-def save_schema_project(
-    generate_intent,
-    project_id,
-    schema_json,
-    sql_table_json,
-    sql_seed_json,
-    complete_json=None,
-):
-    """Celery wrapper around persist_schema_project (used only if a worker runs)."""
-    persist_schema_project(
-        generate_intent,
-        project_id,
-        schema_json,
-        sql_table_json,
-        sql_seed_json,
-        complete_json,
-    )
