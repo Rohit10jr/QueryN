@@ -13,10 +13,6 @@ aiosignal==1.4.0
     # via
     #   aiohttp
     #   django-sqlagent
-amqp==5.3.1
-    # via
-    #   django-sqlagent
-    #   kombu
 annotated-types==0.7.0
     # via
     #   django-sqlagent
@@ -42,16 +38,8 @@ attrs==25.4.0
     # via
     #   aiohttp
     #   django-sqlagent
-billiard==4.2.4
-    # via
-    #   celery
-    #   django-sqlagent
 brotli==1.2.0
     # via django-sqlagent
-celery==5.6.2
-    # via
-    #   django-celery-results
-    #   django-sqlagent
 certifi==2026.1.4
     # via
     #   django-sqlagent
@@ -67,24 +55,7 @@ charset-normalizer==3.4.4
     #   django-sqlagent
     #   requests
 click==8.3.1
-    # via
-    #   celery
-    #   click-didyoumean
-    #   click-plugins
-    #   click-repl
-    #   django-sqlagent
-click-didyoumean==0.3.1
-    # via
-    #   celery
-    #   django-sqlagent
-click-plugins==1.1.1.2
-    # via
-    #   celery
-    #   django-sqlagent
-click-repl==0.3.0
-    # via
-    #   celery
-    #   django-sqlagent
+    # via django-sqlagent
 colorama==0.4.6
     # via
     #   click
@@ -113,14 +84,11 @@ django==6.0.2
     # via
     #   dj-database-url
     #   dj-rest-auth
-    #   django-celery-results
     #   django-cors-headers
     #   django-sqlagent
     #   django-unfold
     #   djangorestframework
     #   djangorestframework-simplejwt
-django-celery-results==2.6.0
-    # via django-sqlagent
 django-cors-headers==4.9.0
     # via django-sqlagent
 django-unfold==0.95.0
@@ -223,10 +191,6 @@ jsonpointer==3.0.0
     # via
     #   django-sqlagent
     #   jsonpatch
-kombu==5.6.2
-    # via
-    #   celery
-    #   django-sqlagent
 langchain==1.2.10
     # via django-sqlagent
 langchain-anthropic==1.3.4
@@ -331,7 +295,6 @@ packaging==26.0
     # via
     #   django-sqlagent
     #   gunicorn
-    #   kombu
     #   langchain-core
     #   langsmith
     #   marshmallow
@@ -339,10 +302,6 @@ pandas==3.0.2
     # via django-sqlagent
 primp==1.0.0
     # via django-sqlagent
-prompt-toolkit==3.0.52
-    # via
-    #   click-repl
-    #   django-sqlagent
 propcache==0.4.1
     # via
     #   aiohttp
@@ -405,7 +364,6 @@ pyreadstat==1.3.4
     # via django-sqlagent
 python-dateutil==2.9.0.post0
     # via
-    #   celery
     #   django-sqlagent
     #   pandas
 python-dotenv==1.2.1
@@ -418,8 +376,6 @@ pyyaml==6.0.3
     #   langchain-classic
     #   langchain-community
     #   langchain-core
-redis==7.2.0
-    # via django-sqlagent
 regex==2026.2.28
     # via
     #   django-sqlagent
@@ -512,14 +468,8 @@ tzdata==2025.3
     # via
     #   django
     #   django-sqlagent
-    #   kombu
     #   pandas
     #   psycopg
-    #   tzlocal
-tzlocal==5.3.1
-    # via
-    #   celery
-    #   django-sqlagent
 urllib3==2.6.3
     # via
     #   django-sqlagent
@@ -529,16 +479,6 @@ uuid-utils==0.14.1
     #   django-sqlagent
     #   langchain-core
     #   langsmith
-vine==5.1.0
-    # via
-    #   amqp
-    #   celery
-    #   django-sqlagent
-    #   kombu
-wcwidth==0.6.0
-    # via
-    #   django-sqlagent
-    #   prompt-toolkit
 websockets==15.0.1
     # via
     #   django-sqlagent
