@@ -28,9 +28,7 @@ def test_the_mask_replaces_only_the_password():
 def test_an_edit_that_keeps_the_mask_keeps_the_saved_password():
     edited = "postgresql://bob:***@db.example.com:5432/warehouse"
 
-    assert (
-        restore_password(edited, SAVED) == "postgresql://bob:s3cret@db.example.com:5432/warehouse"
-    )
+    assert restore_password(edited, SAVED) == SAVED.replace("/shop", "/warehouse")
 
 
 def test_a_newly_typed_password_is_used_as_given():
