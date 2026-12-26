@@ -90,136 +90,61 @@ def generate_and_save_title(thread_id: str, messages_text: str) -> str:
     return title
 
 
-# embedding semantic
-
-# import google.generativeai as genai
-# from django.db import models
-# from django.core.exceptions import ValidationError
-# from dotenv import load_dotenv
-# import environ
-# import os
-
-# # env = environ.Env()
-# # environ.Env.read_env()
-
-# # GOOGLE_API_KEY = env("GOOGLE_API_KEY")
-# # genai.configure(api_key=GOOGLE_API_KEY)
-
-# load_dotenv()
-
-# GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-# genai.configure(api_key=GOOGLE_API_KEY)
-
-# def generate_embedding(text, model="models/text-embedding-004"):
-#     if not text:
-#         raise ValidationError("Cannot generate embedding for empty content.")
-#     try:
-#         result = genai.embed_content(model=model, content=text)
-#         return result['embedding']
-#     except Exception as e:
-#         raise ValidationError(f"Failed to generate Embedding: {e}")
+# ── Schema project titles ───────────────────────────────────────────
 
 
-# # semantic search based on user prompts/query
-# # @csrf_exempt
-# # @api_view(["POST"])
-# # def search_jobs(request):
-# #     query = request.data.get("query", "")
-# #     query_embedding = generate_embedding(query)
+class ProjectTitleSchema(BaseModel):
+    """Structured output schema for a schema project's name and description."""
 
-# #     similar_jobs = JobPost.objects.annotate(
-# #         distance=CosineDistance("embedding", query_embedding)
-# #     ).order_by("distance")[:3]  # Retrieve top 5 most similar
-# #     serializer = JobPostSerializer(similar_jobs, many=True)
-# #     return Response(serializer.data)
-
-# from .utils import generate_otp, send_otp_via_email, generate_embedding
-# from pgvector.django import L2Distance, CosineDistance
-# from django.db import transaction
-# from rest_framework.decorators import action
-
-# class SearchJobs(APIView):
-#     permission_classes = [IsAuthenticated]
-
-#     def get(self, request):
-#         return Response({"message": "Use POST to perform job search."}, status=405)
-
-#     def get_serializer_class(self):
-#         return JobPostSerializer
-
-#     def post(self, request):
-#         query = request.data.get("query", "").strip()
-
-#         # Validate the query
-#         if not query:
-#             return Response({"error": "Query cannot be empty"}, status=400)
-
-#         query_embedding = generate_embedding(query)
-#         if query_embedding is None:
-#             return Response({"error": "Failed to generate embedding"}, status=500)
-
-#         # Perform semantic search
-#         # similar_jobs = JobPost.objects.annotate(distance=CosineDistance(F("embedding"), query_embedding)).order_by("distance")[:3]
-#         similar_jobs = JobPost.objects.annotate(distance=CosineDistance("embedding", query_embedding)).order_by("distance")[:3]
-#         serializer = self.get_serializer_class()(similar_jobs, many=True)
-#         return Response(serializer.data)
+    name: str = Field(description="The catchy name of the project")
+    description: str = Field(description="A short summary of what the database does")
 
 
-# # Define weights
-# WEIGHTS = {
-#     "work_experience": 0.5,
-#     "education": 0.2,
-#     "skills": 0.3,
-#     "personal_info": 0.05    # Reduced impact for location-based match
-# }
+PROJECT_TITLE_MAX_TOKENS = 1000
+
+PROJECT_TITLE_PROMPT = """
+You are a technical branding expert.
+Your ONLY task is to populate the ProjectTitleSchema tool by analyzing the given database schema and generate a professional project name and description.
+
+Analyze the following schema context:
+{schema}
+Instructions:
+1. Generate a catchy 'name' (2-4 words).
+2. Generate a 'description' (one short sentence) explaining the database's primary purpose.
+3. Use proper capitalization and no punctuation, no quotes, no markdown.
+4. Be concise and descriptive.
+5. Example for users, posts, comments:
+   name: Blog Platform
+   description: A database system for managing user posts and engagement.
+"""
+
+_project_title_llm = None
 
 
-# class JobSearchByProfileView(APIView):
-#     permission_classes = [IsAuthenticated]  # Require JWT authentication
+def _get_project_title_model():
+    """Lazy-load the project title model, like the chat title model above."""
+    global _project_title_llm
+    if _project_title_llm is None:
+        llm = ChatGroq(
+            model=TITLE_MODEL,
+            temperature=0.1,
+            max_tokens=PROJECT_TITLE_MAX_TOKENS,
+            timeout=60,
+            api_key=os.getenv("GROQ_API_KEY"),
+        )
+        _project_title_llm = llm.with_structured_output(ProjectTitleSchema)
+    return _project_title_llm
 
-#     def get(self, request):
-#         return Response({"message": "Use POST to perform job search."}, status=405)
 
-#     def get_user_embedding(self, user):
-#         """
-#         Computes the weighted average embedding for the user's profile.
-#         """
-#         # Fetch embeddings for work experience and education
-#         work_exp_embeddings = list(WorkExperience.objects.filter(user=user).values_list("embedding", flat=True))
-#         education_embeddings = list(Education.objects.filter(user=user).values_list("embedding", flat=True))
+def generate_project_title(schema_text: str) -> tuple[str, str] | None:
+    """Name and describe a schema project from its schema.
 
-#         # Fetch embeddings for skills and personal information
-#         skills_embedding = SkillSet.objects.filter(user=user).first()
-#         personal_info_embedding = PersonalInformation.objects.filter(user=user).first()
-
-#         # Convert lists to NumPy arrays and handle missing data
-#         def avg_embedding(embeddings):
-#             if not embeddings:
-#                 return np.zeros(768)  # Assume a 768-dimensional zero vector if no data
-#             return np.mean(np.stack(embeddings), axis=0)
-
-#         work_embedding = avg_embedding(work_exp_embeddings) * WEIGHTS["work_experience"]
-#         education_embedding = avg_embedding(education_embeddings) * WEIGHTS["education"]
-#         skills_embedding = skills_embedding.embedding * WEIGHTS["skills"] if skills_embedding else np.zeros(768)
-#         personal_info_embedding = personal_info_embedding.embedding * WEIGHTS["personal_info"] if personal_info_embedding else np.zeros(768)
-
-#         # Compute final weighted profile embedding
-#         return work_embedding + education_embedding + skills_embedding + personal_info_embedding
-
-#     def post(self, request):
-#         """
-#         Perform semantic job search based on user's profile embedding.
-#         """
-#         user = request.user  # Get authenticated user
-
-#         # Compute profile embedding
-#         profile_embedding = self.get_user_embedding(user)
-
-#         # Perform semantic search using Cosine Similarity
-#         similar_jobs = JobPost.objects.annotate(
-#             distance=CosineDistance("embedding", profile_embedding)
-#         ).order_by("distance")[:3]  # Retrieve top 3 similar jobs
-
-#         # Serialize and return the results
-#         serializer = JobPostSerializer(similar_jobs, many=True)
-#         return Response(serializer.data)
+    Returns (name, description), or None if the model call fails, so the
+    caller keeps the name the project already has.
+    """
+    try:
+        result = _get_project_title_model().invoke(PROJECT_TITLE_PROMPT.format(schema=schema_text))
+        return result.name.strip(), result.description.strip()
+    except Exception:
+        logger.exception("Schema project title generation failed")
+        return None
