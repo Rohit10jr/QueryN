@@ -18,11 +18,10 @@ AGENT_MODELS = (
 DEFAULT_AGENT_MODEL = AGENT_MODELS[0]
 
 # ── Background jobs: the user does not choose these ─────────────────
-# Folding older turns of a long conversation into a summary.
-SUMMARIZE_MODEL = "openai/gpt-oss-120b"
-# The hybrid schema agent has summarised with the smaller model since it was
-# written. Kept as it was; set it to SUMMARIZE_MODEL to make all agents alike.
-HYBRID_SCHEMA_SUMMARIZE_MODEL = "qwen/qwen3.8-27b"
+# Folding older turns of a long conversation into a summary, in all three
+# agents. The smaller model is enough for this, and the provider counts its
+# usage separately from the default agent model's.
+SUMMARIZE_MODEL = "qwen/qwen3.8-27b"
 # Picking out facts worth remembering after an answer.
 MEMORY_MODEL = "openai/gpt-oss-120b"
 # Naming chats and schema projects.
@@ -39,7 +38,6 @@ ALL_CHAT_MODELS = frozenset(
     {
         *AGENT_MODELS,
         SUMMARIZE_MODEL,
-        HYBRID_SCHEMA_SUMMARIZE_MODEL,
         MEMORY_MODEL,
         TITLE_MODEL,
     }

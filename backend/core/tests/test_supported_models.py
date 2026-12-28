@@ -49,11 +49,8 @@ def test_every_agent_offers_the_configured_models():
 
 
 def test_background_jobs_use_the_configured_models():
-    assert sql_agent._summarizer_llm.model_name == model_config.SUMMARIZE_MODEL
-    assert schema_graph._summarizer_llm.model_name == model_config.SUMMARIZE_MODEL
-    assert (
-        schema_graph_hybrid._summarizer_llm.model_name == model_config.HYBRID_SCHEMA_SUMMARIZE_MODEL
-    )
+    for module in AGENTS:
+        assert module._summarizer_llm.model_name == model_config.SUMMARIZE_MODEL, module.__name__
     assert memory._extractor_llm.model_name == model_config.MEMORY_MODEL
     assert utils.TITLE_MODEL == model_config.TITLE_MODEL
     assert memory._embeddings.model.endswith(model_config.EMBEDDING_MODEL)

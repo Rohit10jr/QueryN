@@ -10,6 +10,7 @@ from django.db import models
 from django.utils import timezone
 
 from .fields import EncryptedDSNField, dsn_fingerprint
+from .utils import generate_project_title
 
 logger = logging.getLogger(__name__)
 
@@ -296,9 +297,6 @@ class SchemaProject(models.Model):
             self.slug = f"{self.user_id}-{uuid.uuid4().hex[:12]}"
 
         if self.schema_json and (not self.name or self.name == DEFAULT_PROJECT_NAME):
-            # Imported here: core.utils imports this module.
-            from core.utils import generate_project_title
-
             try:
                 schema_text = json.dumps(json.loads(self.schema_json), indent=2)
             except ValueError:
