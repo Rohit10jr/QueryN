@@ -45,7 +45,7 @@ test.describe('signed out', () => {
 		await page.click('button[type=submit]');
 
 		await expect(page).toHaveURL('/');
-		await expect(page.getByText(`${testUser.first_name} ${testUser.last_name}, what do you want to build?`)).toBeVisible();
+		await expect(page.getByText(`${testUser.first_name} ${testUser.last_name}, what do you want to know?`)).toBeVisible();
 		await evidence(page, 'home--user');
 		expect(unhandled).toEqual([]);
 	});
@@ -73,6 +73,30 @@ test.describe('signed out', () => {
 test.describe('signed in', () => {
 	test.beforeEach(async ({ page }) => {
 		await signIn(page);
+	});
+
+	test('the home screen describes the agent that is selected', async ({ page }) => {
+		await mockApi(page);
+		await page.goto('/');
+		const name = `${testUser.first_name} ${testUser.last_name}`;
+
+		await expect(page.getByRole('heading', { name: `${name}, what do you want to know?` })).toBeVisible();
+		await expect(page.getByText('Pick a database and ask about your data in plain words.')).toBeVisible();
+		await expect(page.getByText('Designing a new database? Try the Schema agent.')).toBeVisible();
+
+		await page.getByRole('button', { name: /SQL Agent/ }).click();
+		await page.getByRole('menuitem', { name: /Schema Agent/ }).click();
+
+		await expect(page.getByRole('heading', { name: `${name}, what do you want to build?` })).toBeVisible();
+		await expect(
+			page.getByText('Describe your idea and get the tables, and the SQL to create them.'),
+		).toBeVisible();
+		await expect(page.getByText('Already have data? Try the SQL agent.')).toBeVisible();
+		await evidence(page, 'home-schema-agent--user');
+
+		// The choice is remembered, so a reload opens on the same agent and text.
+		await page.reload();
+		await expect(page.getByRole('heading', { name: `${name}, what do you want to build?` })).toBeVisible();
 	});
 
 	test('asking the SQL agent streams tool calls and an answer', async ({ page }) => {

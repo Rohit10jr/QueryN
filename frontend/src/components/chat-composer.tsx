@@ -24,6 +24,8 @@ interface ChatComposerProps {
 	placeholder?: string;
 	/** When true, show the agent picker (home page only — existing chats have a fixed agent). */
 	showAgentPicker?: boolean;
+	/** Told whenever another agent is picked, so the page can describe it. */
+	onAgentChange?: (agent: AgentType) => void;
 	/** When true, show the database picker. Used for new SQL chats. Hidden when agent === 'schema'. */
 	showConnectionPicker?: boolean;
 }
@@ -35,6 +37,7 @@ export function ChatComposer({
 	disabled,
 	placeholder = 'Ask a question about your data…',
 	showAgentPicker = false,
+	onAgentChange,
 	showConnectionPicker = false,
 }: ChatComposerProps) {
 	const [value, setValue] = useState('');
@@ -59,6 +62,7 @@ export function ChatComposer({
 	const setAgent = (next: AgentType) => {
 		setAgentState(next);
 		persistAgent(next);
+		onAgentChange?.(next);
 	};
 
 	const textareaRef = useRef<HTMLTextAreaElement>(null);

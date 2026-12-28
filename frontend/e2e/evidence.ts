@@ -14,6 +14,7 @@ export const SHOTS = [
 	'verify-email--anonymous',
 	'login--anonymous',
 	'home--user',
+	'home-schema-agent--user',
 	'chat-answer--user',
 	'chat-history--user',
 	'connections--user',
