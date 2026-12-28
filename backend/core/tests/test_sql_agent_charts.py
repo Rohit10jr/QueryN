@@ -30,7 +30,14 @@ def runtime(tmp_path):
 
 
 def query(runtime, sql, **flags):
-    return run_sql_query.func(query=sql, runtime=runtime, **flags)
+    """What the model reads back from the query tool."""
+    return run_sql_query.func(query=sql, runtime=runtime, **flags)[0]
+
+
+def chart_drawn_with(runtime, sql, **flags) -> str | None:
+    """The chart the query tool draws together with a query marked for one."""
+    drawn = run_sql_query.func(query=sql, runtime=runtime, **flags)[1]
+    return f"CHART_JSON:{drawn['chart']['chartjs_json']}" if drawn else None
 
 
 def chart(runtime, chart_type="bar"):
@@ -54,9 +61,11 @@ def data_of(result: str) -> tuple[list, list]:
     ],
 )
 def test_the_chart_holds_the_rows_of_the_last_query(runtime, flags):
-    query(runtime, TWO_COLUMNS, **flags)
+    # Marked for a chart, the query brings its chart with it; otherwise the
+    # chart tool draws it. Either way it holds the rows.
+    drawn = chart_drawn_with(runtime, TWO_COLUMNS, **flags) or chart(runtime)
 
-    assert data_of(chart(runtime)) == (["apple", "pear"], [3, 5])
+    assert data_of(drawn) == (["apple", "pear"], [3, 5])
 
 
 def test_a_scatter_chart_gets_points(runtime):
@@ -108,4 +117,20 @@ def test_a_failed_query_does_not_replace_the_rows_kept_for_the_chart(runtime):
 def test_an_unknown_chart_type_is_refused(runtime):
     query(runtime, TWO_COLUMNS)
 
-    assert chart(runtime, "pie").startswith("ERROR")
+    assert chart(runtime, "radar").startswith("ERROR")
+
+
+@pytest.mark.parametrize(
+    ("named", "kind"), [("pie", "doughnut"), ("Donut", "doughnut"), ("column", "bar")]
+)
+def test_the_names_models_use_for_chart_types_are_understood(runtime, named, kind):
+    query(runtime, TWO_COLUMNS)
+
+    assert json.loads(chart(runtime, named).removeprefix("CHART_JSON:"))["type"] == kind
+
+
+def test_a_chart_type_the_query_tool_does_not_know_does_not_fail_the_query(runtime):
+    """It used to answer with an error, and the model tried the query again and again."""
+    reply = query(runtime, TWO_COLUMNS, for_chart=True, chart_type="donut")
+
+    assert not reply.startswith("ERROR") and "doughnut chart of this result is now shown" in reply

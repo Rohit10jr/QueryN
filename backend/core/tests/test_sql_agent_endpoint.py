@@ -218,6 +218,51 @@ def test_a_query_repeated_in_one_turn_is_saved_and_shown_once(
     assert len([e for e in events if e["type"] == "tool_start"]) == 2
 
 
+@pytest.mark.django_db
+def test_a_chart_drawn_by_the_server_is_sent_and_saved_like_any_chart(
+    authed_client, connection, monkeypatch
+):
+    """A chart that comes with a query's result reaches the client as the chart tool's step."""
+    query = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "run_sql_query", "args": {"query": SQL, "for_chart": True}, "id": "1"}
+        ],
+    )
+    chart = {"chartjs_json": '{"type": "line"}', "chart_type": "line", "title": "Stock"}
+    rows = ToolMessage(
+        content="Columns: ['name', 'qty']",
+        name="run_sql_query",
+        tool_call_id="1",
+        artifact={"chart": chart},
+    )
+
+    events = events_of(
+        ask_with(
+            authed_client,
+            connection,
+            monkeypatch,
+            [
+                ("updates", {"agent": {"messages": [query]}}),
+                ("updates", {"tools": {"messages": [rows]}}),
+            ],
+        )
+    )
+
+    names = [(e["type"], e.get("name")) for e in events if e["type"].startswith("tool_")]
+    assert names == [
+        ("tool_start", "run_sql_query"),
+        ("tool_result", "run_sql_query"),
+        ("tool_start", "generate_chart"),
+        ("tool_result", "generate_chart"),
+    ]
+    started = next(e for e in events if e["type"] == "tool_start" and e["name"] == "generate_chart")
+    assert started["args"] == {"chart_type": "line", "title": "Stock"}
+    saved = {r.type: r for r in Result.objects.filter(thread_id=events[0]["thread_id"])}
+    assert json.loads(saved["CHART_GENERATION_RESULT"].content)["chart_type"] == "line"
+    assert saved["CHART_GENERATION_RESULT"].linked_id == saved["SQL_QUERY_RUN_RESULT"].id
+
+
 def ask_with(client, connection, monkeypatch, events):
     use(monkeypatch, FakeGraph(events=events))
     return ask(client, connection)

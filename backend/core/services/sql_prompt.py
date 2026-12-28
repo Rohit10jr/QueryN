@@ -1,7 +1,8 @@
 """System prompt for the SQL agent.
 
 The prompt instructs the LLM to:
-- Use tools in order: list_tables -> get_table_schema -> run_sql_query -> generate_chart
+- Use tools in order: list_tables -> get_table_schema -> run_sql_query
+- Ask for a chart by marking the query (for_chart, chart_type, chart_title)
 - Never run DML statements (INSERT, UPDATE, DELETE, DROP)
 - Limit results to {top_k} rows unless the user specifies otherwise
 - Summarize results instead of returning raw SQL
@@ -27,7 +28,20 @@ You have access to tools for interacting with the database. Use them in this ord
 1. Call list_tables to see what tables are available
 2. Call get_table_schema to inspect the relevant tables
 3. Call run_sql_query to execute your SQL query
-4. Optionally call generate_chart if the user wants a visualization
+
+Charts:
+- When the user asks for a chart, graph, plot, pie or any visualisation, or asks to
+  "show" or "compare" figures in a way a picture answers best, the query itself
+  asks for the chart: call run_sql_query with for_chart=true, a chart_type
+  (bar, line, doughnut or scatter) and a short chart_title.
+- A chart query returns exactly 2 columns: the labels first, the numbers second.
+  Aggregate in SQL (GROUP BY) so there is one row per label.
+- The chart is then drawn for the user automatically. You do not call anything
+  else for it. Call generate_chart only to show the same result as a different
+  chart type.
+- Pick the type from the data: bar to compare categories, line for values over
+  time, doughnut for shares of a whole, scatter for two numeric measures.
+- Never tell the user a chart is shown unless a tool result said one was drawn.
 
 If you get an error while executing a query, rewrite the query and try again.
 Consider data types when doing comparisons — you might need to CAST values.

@@ -41,6 +41,7 @@ from typing import Any
 from uuid import uuid4
 
 from core.services.llm import text_of
+from core.services.sql_toolkit import chart_of
 
 
 def _msg_attr(message: Any, attr: str, default: Any = None) -> Any:
@@ -129,6 +130,32 @@ def _tool_result_part(raw: Any) -> dict:
     }
 
 
+def _chart_parts(raw: Any) -> list[dict]:
+    """A chart drawn together with a query, as the chart tool's call and result.
+
+    The chart is kept beside the query's result, out of the model's sight.
+    Shown this way, the client draws it like any other chart.
+    """
+    chart = chart_of(raw)
+    if not chart:
+        return []
+    call_id = f"{_msg_attr(raw, 'tool_call_id', '') or uuid4().hex}-chart"
+    return [
+        {
+            "type": "tool-call",
+            "tool_call_id": call_id,
+            "tool_name": "generate_chart",
+            "args": {"chart_type": chart.get("chart_type"), "title": chart.get("title")},
+        },
+        {
+            "type": "tool-result",
+            "tool_call_id": call_id,
+            "tool_name": "generate_chart",
+            "content": f"CHART_JSON:{chart['chartjs_json']}",
+        },
+    ]
+
+
 def _new_assistant_message(message_id: str | None = None) -> dict:
     return {
         "id": message_id or f"msg_asst_{uuid4().hex[:12]}",
@@ -189,6 +216,7 @@ def format_chat_history(raw_messages: list[Any], thread_id: str | None = None) -
                 # assistant message anyway so we don't drop data.
                 current_assistant = _new_assistant_message()
             current_assistant["parts"].append(_tool_result_part(raw))
+            current_assistant["parts"].extend(_chart_parts(raw))
 
         # 'system' and 'unknown' are skipped — they're not user-visible.
 

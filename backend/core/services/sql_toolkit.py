@@ -222,3 +222,12 @@ def fill_chart_with_data(chart_json: str, columns: list, rows: list, chart_type:
         config["data"]["datasets"][0]["data"] = [{"x": row[0], "y": row[1]} for row in rows]
 
     return json.dumps(config)
+
+
+def chart_of(message) -> dict | None:
+    """The chart drawn with a run_sql_query result: {"chartjs_json", "chart_type", "title"}."""
+    artifact = getattr(message, "artifact", None)
+    if artifact is None and isinstance(message, dict):
+        artifact = message.get("artifact")
+    chart = artifact.get("chart") if isinstance(artifact, dict) else None
+    return chart if isinstance(chart, dict) and chart.get("chartjs_json") else None
