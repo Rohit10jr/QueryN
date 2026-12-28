@@ -1,4 +1,5 @@
 import { Footer } from './components/footer';
+import { Hero } from './components/hero';
 import { Nav } from './components/nav';
 
 export function App() {
@@ -11,7 +12,9 @@ export function App() {
 				Skip to the content
 			</a>
 			<Nav />
-			<main id="main" className="flex-1" />
+			<main id="main" className="flex-1">
+				<Hero />
+			</main>
 			<Footer />
 		</div>
 	);
