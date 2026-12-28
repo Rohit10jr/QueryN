@@ -38,3 +38,39 @@ def authed_client(api_client: APIClient, user) -> APIClient:
     token = RefreshToken.for_user(user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.access_token}")
     return api_client
+
+
+# ── Chat models ─────────────────────────────────────────────────────
+# Models are set up by an admin and stored in the database. Tests that use
+# the database get a small, fake setup so routes that need a model work; no
+# test calls a model. Mark a test `no_models` to start with nothing set up.
+
+TEST_PROVIDER = "groq"
+TEST_MODELS = ("test-model-large", "test-model-small")
+TEST_DEFAULT_MODEL = f"{TEST_PROVIDER}:{TEST_MODELS[0]}"
+TEST_OTHER_MODEL = f"{TEST_PROVIDER}:{TEST_MODELS[1]}"
+
+
+@pytest.fixture
+def models_configured(db):
+    """One provider with two enabled models; the first is the default chat model."""
+    from core.models import ModelProvider, ModelSettings
+
+    ModelProvider.objects.create(
+        provider=TEST_PROVIDER,
+        api_key="test-key",  # pragma: allowlist secret
+        available_models=[{"id": model, "enabled": True} for model in TEST_MODELS],
+    )
+    ModelSettings.objects.create(chat_model=TEST_DEFAULT_MODEL)
+
+
+@pytest.fixture(autouse=True)
+def _chat_model_setup(request):
+    from core.services import llm
+
+    llm.clear_cache()
+    uses_database = "db" in request.fixturenames or request.node.get_closest_marker("django_db")
+    if uses_database and not request.node.get_closest_marker("no_models"):
+        request.getfixturevalue("models_configured")
+    yield
+    llm.clear_cache()

@@ -62,11 +62,9 @@ from rest_framework.views import APIView
 
 from core.errors import classify_error
 from core.models import ConversationMessage, SchemaProject
+from core.services import llm, run_registry
 from core.services import memory as ltm
-from core.services import run_registry
 from core.services.schema_graph import (
-    DEFAULT_MODEL,
-    SUPPORTED_MODELS,
     SchemaContext,
     pg_checkpointer,
     schema_agent,
@@ -114,8 +112,10 @@ class SchemaAgent(APIView):
         if not query:
             return Response({"error": "query is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        requested_model = request.data.get("model") or DEFAULT_MODEL
-        model = requested_model if requested_model in SUPPORTED_MODELS else DEFAULT_MODEL
+        try:
+            model = llm.resolve_chat_ref(request.data.get("model"))
+        except llm.ModelsNotConfigured as e:
+            return Response({"error": str(e)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         # Reject a second POST on the same thread while a run is in flight.
         # The client reads the existing run_id and can cancel it before retrying.

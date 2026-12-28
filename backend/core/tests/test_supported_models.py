@@ -1,9 +1,8 @@
-"""Model names live in one place, and every part of the backend reads them there.
+"""Which chat models are used is decided by an admin, not by the code.
 
-`core/model_config.py` names each model by the job it does. These tests keep
-it that way: no other file may name a model, the agents must all offer the
-same choices, the client's picker must match, and a model the provider has
-retired must not be configured. No request is made.
+`core/services/llm.py` reads the providers, enabled models and defaults an
+admin saved, and builds chat models from them. No request leaves the process:
+the model factory is replaced by a test double.
 """
 
 from __future__ import annotations
@@ -11,57 +10,309 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core import model_config, sql_agent, utils
-from core.services import memory, schema_graph, schema_graph_hybrid
+import pytest
 
-# Model ids Groq has stopped serving. Calls to them fail with model_not_found.
-RETIRED = {
-    "llama-3.3-70b-versatile",
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "qwen/qwen3-32b",
-    "groq/compound",
-}
+from conftest import TEST_DEFAULT_MODEL, TEST_MODELS, TEST_OTHER_MODEL
+from core.models import ModelProvider, ModelSettings
+from core.services import llm
 
-AGENTS = (sql_agent, schema_graph, schema_graph_hybrid)
-CORE = Path(__file__).resolve().parents[1]
-# A quoted model id, such as "openai/gpt-oss-120b" or "gemini-embedding-001".
+BACKEND = Path(__file__).resolve().parents[2]
+FRONTEND = BACKEND.parent / "frontend" / "src"
+
+# Words that only appear in a model id. A match means a model was written
+# into the code, where it would go stale when the provider retires it.
 MODEL_ID = re.compile(
-    r"""["'](?:openai|qwen|meta-llama|groq|llama|gemini|gpt|claude)[-/][\w./-]+["']"""
+    r"gpt-oss|qwen[/-]?\d|llama-?\d|claude-|gemini-\d|mistral-(?:small|large)|grok-\d"
 )
+# The embedding model is still fixed in code; the upgrade migration names the
+# models an existing installation was already using.
+ALLOWED = {"model_config.py", "0009_model_providers.py"}
+
+pytestmark = pytest.mark.django_db
 
 
-def test_no_other_file_names_a_model():
-    offenders = []
-    for path in CORE.rglob("*.py"):
-        if "tests" in path.parts or path.name == "model_config.py":
+@pytest.fixture
+def factory(mocker):
+    return mocker.patch("core.services.llm.init_chat_model")
+
+
+def source_files(root: Path, suffixes: tuple[str, ...]):
+    for path in root.rglob("*"):
+        if path.suffix not in suffixes or not path.is_file():
             continue
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if MODEL_ID.search(line):
-                offenders.append(f"{path.relative_to(CORE)}:{number}")
-    assert offenders == [], "name the model in core/model_config.py instead"
+        parts = set(path.parts)
+        if parts & {"tests", "e2e", "node_modules", ".venv", "__pycache__"}:
+            continue
+        yield path
 
 
-def test_every_agent_offers_the_configured_models():
-    for module in AGENTS:
-        assert module.SUPPORTED_MODELS == model_config.AGENT_MODELS, module.__name__
-        assert module.DEFAULT_MODEL == model_config.DEFAULT_AGENT_MODEL, module.__name__
-    assert model_config.DEFAULT_AGENT_MODEL in model_config.AGENT_MODELS
+def test_no_backend_file_names_a_chat_model():
+    offenders = [
+        str(path.relative_to(BACKEND))
+        for path in source_files(BACKEND / "core", (".py",))
+        if path.name not in ALLOWED and MODEL_ID.search(path.read_text())
+    ]
+
+    assert offenders == [], "models are set up by an admin, not named in the code"
 
 
-def test_background_jobs_use_the_configured_models():
-    for module in AGENTS:
-        assert module._summarizer_llm.model_name == model_config.SUMMARIZE_MODEL, module.__name__
-    assert memory._extractor_llm.model_name == model_config.MEMORY_MODEL
-    assert utils.TITLE_MODEL == model_config.TITLE_MODEL
-    assert memory._embeddings.model.endswith(model_config.EMBEDDING_MODEL)
-    assert memory.EMBED_DIMS == model_config.EMBEDDING_DIMS
+def test_no_frontend_file_names_a_chat_model():
+    offenders = [
+        str(path.relative_to(FRONTEND))
+        for path in source_files(FRONTEND, (".ts", ".tsx"))
+        if MODEL_ID.search(path.read_text())
+    ]
+
+    assert offenders == [], "the model picker lists what GET /api/models/ returns"
 
 
-def test_no_retired_model_is_configured():
-    assert not model_config.ALL_CHAT_MODELS & RETIRED
+# ── What users can pick ─────────────────────────────────────────────
 
 
-def test_client_model_picker_matches_backend():
-    picker = Path(__file__).resolve().parents[3] / "frontend/src/components/model-picker.tsx"
-    ids = re.findall(r"\{ id: '([^']+)'", picker.read_text(encoding="utf-8"))
-    assert tuple(ids) == model_config.AGENT_MODELS
+def test_enabled_models_are_listed_with_their_provider():
+    models = llm.enabled_models()
+
+    assert [model["id"] for model in models] == [TEST_DEFAULT_MODEL, TEST_OTHER_MODEL]
+    assert models[0]["provider"] == "groq"
+    assert models[0]["provider_label"] == "Groq"
+    assert models[0]["model"] == TEST_MODELS[0]
+
+
+def test_a_model_that_is_not_enabled_is_not_listed():
+    row = ModelProvider.objects.get()
+    row.available_models = [
+        {"id": "kept", "enabled": True, "context_window": 131072, "max_output_tokens": 8192},
+        {"id": "hidden", "enabled": False},
+    ]
+    row.save()
+
+    models = llm.enabled_models()
+
+    assert [model["model"] for model in models] == ["kept"]
+    assert models[0]["context_window"] == 131072
+    assert models[0]["max_output_tokens"] == 8192
+
+
+def test_a_provider_without_a_key_offers_nothing(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    row = ModelProvider.objects.get()
+    row.api_key = ""
+    row.save()
+
+    assert llm.enabled_models() == []
+    assert llm.default_chat_ref() is None
+
+
+def test_a_key_in_the_environment_is_used_when_none_is_saved(monkeypatch, factory):
+    monkeypatch.setenv("GROQ_API_KEY", "key-from-env")
+    row = ModelProvider.objects.get()
+    row.api_key = ""
+    row.save()
+
+    llm.chat_model(TEST_DEFAULT_MODEL)
+
+    assert factory.call_args.kwargs["api_key"] == "key-from-env"  # pragma: allowlist secret
+
+
+def test_a_saved_key_wins_over_the_environment(monkeypatch, factory):
+    monkeypatch.setenv("GROQ_API_KEY", "key-from-env")
+
+    llm.chat_model(TEST_DEFAULT_MODEL)
+
+    assert factory.call_args.kwargs["api_key"] == "test-key"  # pragma: allowlist secret
+
+
+# ── Which model a request runs on ───────────────────────────────────
+
+
+def test_a_request_runs_on_the_model_it_names_when_it_is_enabled():
+    assert llm.resolve_chat_ref(TEST_OTHER_MODEL) == TEST_OTHER_MODEL
+    assert llm.resolve_chat_ref(TEST_MODELS[1]) == TEST_OTHER_MODEL  # bare id
+
+
+@pytest.mark.parametrize("requested", [None, "", "groq:not-enabled", "nonsense"])
+def test_anything_else_runs_on_the_default_chat_model(requested):
+    assert llm.resolve_chat_ref(requested) == TEST_DEFAULT_MODEL
+
+
+def test_the_first_enabled_model_is_the_default_when_none_is_chosen():
+    ModelSettings.objects.update(chat_model="")
+    llm.clear_cache()
+
+    assert llm.default_chat_ref() == TEST_DEFAULT_MODEL
+
+
+def test_a_default_that_is_no_longer_enabled_is_not_used():
+    ModelSettings.objects.update(chat_model="groq:removed-model")
+    llm.clear_cache()
+
+    assert llm.default_chat_ref() == TEST_DEFAULT_MODEL
+
+
+@pytest.mark.no_models
+def test_nothing_set_up_is_reported_clearly():
+    assert llm.enabled_models() == []
+    with pytest.raises(llm.ModelsNotConfigured, match="No model is set up"):
+        llm.resolve_chat_ref(None)
+    with pytest.raises(llm.ModelsNotConfigured):
+        llm.background_ref("title")
+
+
+# ── Background jobs ─────────────────────────────────────────────────
+
+
+def test_background_jobs_use_the_chat_model_until_one_is_chosen():
+    for job in llm.BACKGROUND_JOBS:
+        assert llm.background_ref(job) == TEST_DEFAULT_MODEL
+
+
+def test_one_background_model_serves_every_job():
+    settings = ModelSettings.load()
+    settings.background_model = TEST_OTHER_MODEL
+    settings.save()
+
+    for job in llm.BACKGROUND_JOBS:
+        assert llm.background_ref(job) == TEST_OTHER_MODEL
+
+
+def test_each_job_can_have_its_own_model():
+    settings = ModelSettings.load()
+    settings.background_mode = ModelSettings.BackgroundMode.PER_JOB
+    settings.background_model = TEST_OTHER_MODEL  # ignored in this mode
+    settings.summary_model = TEST_OTHER_MODEL
+    settings.save()
+
+    assert llm.background_ref("summary") == TEST_OTHER_MODEL
+    assert llm.background_ref("title") == TEST_DEFAULT_MODEL  # none chosen
+    assert llm.background_ref("memory") == TEST_DEFAULT_MODEL
+
+
+def test_an_unknown_job_is_an_error():
+    with pytest.raises(ValueError, match="Unknown background job"):
+        llm.background_ref("translation")
+
+
+# ── Building models ─────────────────────────────────────────────────
+
+
+def test_a_model_is_built_from_its_reference(factory):
+    llm.chat_model("groq:vendor/some-model", temperature=0.1, max_tokens=100)
+
+    assert factory.call_args.args == ("vendor/some-model",)
+    assert factory.call_args.kwargs == {
+        "model_provider": "groq",
+        "api_key": "test-key",  # pragma: allowlist secret
+        "temperature": 0.1,
+        "max_tokens": 100,
+    }
+
+
+def test_a_model_is_built_once_per_use(factory):
+    first = llm.chat_model(TEST_DEFAULT_MODEL, max_tokens=100)
+    again = llm.chat_model(TEST_DEFAULT_MODEL, max_tokens=100)
+    other_settings = llm.chat_model(TEST_DEFAULT_MODEL, max_tokens=200)
+
+    assert first is again
+    assert factory.call_count == 2
+    assert other_settings is factory.return_value
+
+
+def test_something_made_from_a_model_is_reused_too(factory):
+    bound = object()
+
+    first = llm.chat_model(TEST_DEFAULT_MODEL, variant="tools", derive=lambda model: bound)
+    again = llm.chat_model(TEST_DEFAULT_MODEL, variant="tools", derive=lambda model: object())
+
+    assert first is bound and again is bound
+    assert llm.chat_model(TEST_DEFAULT_MODEL) is factory.return_value
+
+
+def test_changing_the_key_rebuilds_the_model(factory):
+    llm.chat_model(TEST_DEFAULT_MODEL)
+    row = ModelProvider.objects.get()
+    row.api_key = "new-key"  # pragma: allowlist secret
+    row.save()
+
+    llm.chat_model(TEST_DEFAULT_MODEL)
+
+    assert factory.call_count == 2
+    assert factory.call_args.kwargs["api_key"] == "new-key"  # pragma: allowlist secret
+
+
+def test_a_provider_that_is_not_installed_cannot_be_used(factory):
+    with pytest.raises(llm.ModelsNotConfigured, match="not available"):
+        llm.chat_model("made-up-provider:model")
+    factory.assert_not_called()
+
+
+@pytest.mark.parametrize("ref", ["", "no-separator", ":model", "provider:"])
+def test_a_malformed_reference_is_an_error(ref):
+    with pytest.raises(ValueError, match="Not a model reference"):
+        llm.split_ref(ref)
+
+
+def test_every_listed_provider_is_installed_and_builds_a_model():
+    """The real factory, with a made-up key: building a model sends nothing."""
+    assert set(llm.installed_providers()) == set(llm.PROVIDERS)
+    for provider in llm.PROVIDERS:
+        model = llm.build_chat_model(
+            provider,
+            "some-model",
+            "made-up-key",
+            temperature=0.1,
+            max_tokens=100,
+            timeout=60,
+            max_retries=3,
+            disable_streaming=True,
+        )
+        assert model is not None, provider
+
+
+# ── The agents ──────────────────────────────────────────────────────
+
+
+def test_each_agent_builds_its_models_from_the_request(factory):
+    from core import sql_agent
+    from core.services import schema_graph, schema_graph_hybrid
+
+    sql_agent._llm_with_tools(TEST_OTHER_MODEL)
+    schema_graph._agent_llm(TEST_OTHER_MODEL)
+    schema_graph._generators_for(TEST_OTHER_MODEL)
+    schema_graph_hybrid._bundle_for(TEST_OTHER_MODEL)
+
+    assert {call.args for call in factory.call_args_list} == {(TEST_MODELS[1],)}
+
+
+def test_every_summariser_uses_the_summary_model(factory):
+    from core import sql_agent
+    from core.services import schema_graph, schema_graph_hybrid
+
+    settings = ModelSettings.load()
+    settings.background_mode = ModelSettings.BackgroundMode.PER_JOB
+    settings.summary_model = TEST_OTHER_MODEL
+    settings.save()
+
+    for module in (sql_agent, schema_graph, schema_graph_hybrid):
+        module._summarizer_llm()
+
+    assert {call.args for call in factory.call_args_list} == {(TEST_MODELS[1],)}
+
+
+# ── GET /api/models/ ────────────────────────────────────────────────
+
+
+def test_the_model_list_route_needs_sign_in(api_client):
+    assert api_client.get("/api/models/").status_code == 401
+
+
+def test_the_model_list_route_returns_models_and_default(authed_client):
+    body = authed_client.get("/api/models/").json()
+
+    assert [model["id"] for model in body["models"]] == [TEST_DEFAULT_MODEL, TEST_OTHER_MODEL]
+    assert body["default"] == TEST_DEFAULT_MODEL
+    assert "api_key" not in str(body) and "test-key" not in str(body)
+
+
+@pytest.mark.no_models
+def test_the_model_list_route_is_empty_when_nothing_is_set_up(authed_client):
+    assert authed_client.get("/api/models/").json() == {"models": [], "default": None}

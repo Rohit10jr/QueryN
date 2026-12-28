@@ -25,13 +25,13 @@ from uuid import uuid4
 
 from django.conf import settings
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
-from langchain_groq import ChatGroq
 from langgraph.store.postgres import PostgresStore
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 
-from core.model_config import EMBEDDING_DIMS, EMBEDDING_MODEL, MEMORY_MODEL
+from core.model_config import EMBEDDING_DIMS, EMBEDDING_MODEL
+from core.services import llm
 
 logger = logging.getLogger(__name__)
 
@@ -63,15 +63,6 @@ _embeddings = GoogleGenerativeAIEmbeddings(
 store = PostgresStore(
     _pool,
     index={"embed": _embeddings, "dims": EMBED_DIMS, "fields": ["content"]},
-)
-
-# Small, cheap LLM used only to extract durable facts from a finished turn.
-_extractor_llm = ChatGroq(
-    model=MEMORY_MODEL,
-    temperature=0.0,
-    max_tokens=512,
-    api_key=settings.GROQ_API_KEY,
-    max_retries=2,
 )
 
 
@@ -167,7 +158,17 @@ USER MESSAGE:
 ASSISTANT REPLY:
 {assistant_text}"""
 
-_extractor = _extractor_llm.with_structured_output(_ExtractedFacts)
+
+def _extractor():
+    """The background model that picks durable facts out of a finished turn."""
+    return llm.background_model(
+        "memory",
+        variant="facts",
+        derive=lambda model: model.with_structured_output(_ExtractedFacts),
+        temperature=0.0,
+        max_tokens=512,
+        max_retries=2,
+    )
 
 
 def extract_and_store(user_id, user_text: str, assistant_text: str) -> int:
@@ -179,7 +180,7 @@ def extract_and_store(user_id, user_text: str, assistant_text: str) -> int:
     if not user_text:
         return 0
 
-    result = _extractor.invoke(
+    result = _extractor().invoke(
         _EXTRACTION_PROMPT.format(
             user_text=user_text,
             assistant_text=assistant_text or "",

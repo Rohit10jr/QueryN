@@ -1,12 +1,8 @@
 """Shared utilities for the core app."""
 
 import logging
-import os
 
-from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
-
-from core.model_config import TITLE_MODEL
 
 logger = logging.getLogger(__name__)
 
@@ -20,29 +16,25 @@ class ChatTitleSchema(BaseModel):
     title: str = Field(description="A short, descriptive title for the conversation")
 
 
-# Same Groq model the agents use. It is a reasoning model, so the token budget
-# must cover its reasoning as well as the title itself: with a budget sized for
-# the title alone it runs out before emitting the structured output and Groq
-# rejects the call.
-TITLE_MAX_TOKENS = 300
-
-_title_llm = None
+# The title model may be a reasoning model, so the token budget must cover its
+# reasoning as well as the title itself: with a budget sized for the title
+# alone it can run out before emitting the structured output.
+TITLE_MAX_TOKENS = 600
 
 
 def _get_title_model():
-    """Lazy-load the title generation model (avoids import-time API calls)."""
-    global _title_llm
-    if _title_llm is None:
-        llm = ChatGroq(
-            model=TITLE_MODEL,
-            temperature=0,
-            max_tokens=TITLE_MAX_TOKENS,
-            reasoning_effort="low",
-            api_key=os.getenv("GROQ_API_KEY"),
-            max_retries=2,
-        )
-        _title_llm = llm.with_structured_output(ChatTitleSchema)
-    return _title_llm
+    """The background model that names chats (built once, on first use)."""
+    # Imported here: core.models imports this module, and llm reads the models.
+    from core.services import llm
+
+    return llm.background_model(
+        "title",
+        variant="chat-title",
+        derive=lambda model: model.with_structured_output(ChatTitleSchema),
+        temperature=0,
+        max_tokens=TITLE_MAX_TOKENS,
+        max_retries=2,
+    )
 
 
 def generate_chat_title(messages_text: str) -> str:
@@ -55,7 +47,6 @@ def generate_chat_title(messages_text: str) -> str:
         A short title string.
     """
     try:
-        # [??] why call _get_title_model() and not define it outside and call title_model directly in this function?
         title_model = _get_title_model()
         response = title_model.invoke(
             f"Generate a short title (under 8 words) for this conversation:\n{messages_text}"
@@ -94,22 +85,19 @@ Instructions:
    description: A database system for managing user posts and engagement.
 """
 
-_project_title_llm = None
-
 
 def _get_project_title_model():
-    """Lazy-load the project title model, like the chat title model above."""
-    global _project_title_llm
-    if _project_title_llm is None:
-        llm = ChatGroq(
-            model=TITLE_MODEL,
-            temperature=0.1,
-            max_tokens=PROJECT_TITLE_MAX_TOKENS,
-            timeout=60,
-            api_key=os.getenv("GROQ_API_KEY"),
-        )
-        _project_title_llm = llm.with_structured_output(ProjectTitleSchema)
-    return _project_title_llm
+    """The background model that names schema projects."""
+    from core.services import llm
+
+    return llm.background_model(
+        "title",
+        variant="project-title",
+        derive=lambda model: model.with_structured_output(ProjectTitleSchema),
+        temperature=0.1,
+        max_tokens=PROJECT_TITLE_MAX_TOKENS,
+        timeout=60,
+    )
 
 
 def generate_project_title(schema_text: str) -> tuple[str, str] | None:

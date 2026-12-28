@@ -112,6 +112,17 @@ API is now at `http://127.0.0.1:8000/api/`. Admin at `http://127.0.0.1:8000/admi
 
 ---
 
+### Chat models
+
+No chat model is named in the code. Which providers and models an installation uses is stored in the database (`ModelProvider`, `ModelSettings`) and read by `core/services/llm.py`.
+
+- **Providers that can be used:** Groq, OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek and xAI. Models are built with LangChain's `init_chat_model`; a provider needs its LangChain package installed.
+- **API key:** the key saved for the provider, or else its environment variable (`GROQ_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`).
+- **Model reference:** `<provider>:<model id>`. `GET /api/models/` lists the enabled ones and the default; the agent routes accept a reference as `model`.
+- **Defaults:** a default chat model, and a background model for titles, summaries and memory (one for all, or one per job). With no background model chosen, those jobs use the chat model.
+- **Nothing set up:** the agent routes answer 503 with a message, and `GET /api/models/` returns an empty list.
+- **Upgrading:** an installation that already has users and `GROQ_API_KEY` set keeps the two Groq models it was using; the migration records them.
+
 ### Databases users can connect
 
 | Database | Connection string starts with | Driver | Read-only protection |
@@ -156,7 +167,7 @@ python manage.py encrypt_dsns             # encrypts them; safe to run again
 | `SECRET_KEY` | Django secret. Generate with `python -c "import secrets; print(secrets.token_urlsafe(60))"` |
 | `DEBUG` | `True` locally, `False` in production |
 | `DATABASE_URL` | Postgres URL — used by Django ORM (in prod) and LangGraph checkpointer (always) |
-| `GROQ_API_KEY` | LLM provider |
+| `GROQ_API_KEY` | Key for the Groq provider. Other providers have their own variable; see "Chat models" |
 | `GEMINI_API_KEY` | Embeddings for long-term memory |
 | `DSN_ENCRYPTION_KEY` | Optional, recommended in production. Encrypts saved connection strings. See "Saved connection encryption" |
 
