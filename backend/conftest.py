@@ -50,6 +50,9 @@ TEST_MODELS = ("test-model-large", "test-model-small")
 TEST_DEFAULT_MODEL = f"{TEST_PROVIDER}:{TEST_MODELS[0]}"
 TEST_OTHER_MODEL = f"{TEST_PROVIDER}:{TEST_MODELS[1]}"
 
+TEST_EMBEDDING_PROVIDER = "google_genai"
+TEST_EMBEDDING_MODEL = "test-embedding"
+
 
 @pytest.fixture
 def models_configured(db):
@@ -61,7 +64,26 @@ def models_configured(db):
         api_key="test-key",  # pragma: allowlist secret
         available_models=[{"id": model, "enabled": True} for model in TEST_MODELS],
     )
-    ModelSettings.objects.create(chat_model=TEST_DEFAULT_MODEL)
+    ModelSettings.objects.create(
+        chat_model=TEST_DEFAULT_MODEL,
+        embedding_provider=TEST_EMBEDDING_PROVIDER,
+        embedding_model=TEST_EMBEDDING_MODEL,
+        embedding_same_key=False,
+        embedding_api_key="test-embedding-key",  # pragma: allowlist secret
+        memory_embedding=f"{TEST_EMBEDDING_PROVIDER}:{TEST_EMBEDDING_MODEL}",
+    )
+
+
+@pytest.fixture(autouse=True)
+def memory_store(monkeypatch):
+    """An in-memory stand-in for the memory store: no database, no embedding call."""
+    from langgraph.store.memory import InMemoryStore
+
+    from core.services import memory
+
+    fake = InMemoryStore()
+    monkeypatch.setattr(memory, "store", fake)
+    return fake
 
 
 @pytest.fixture(autouse=True)

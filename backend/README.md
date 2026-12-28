@@ -15,7 +15,7 @@ Both agents stream tokens, tool calls, and results to the frontend over SSE. The
 |---|---|
 | Framework | Django 6.0, Django REST Framework |
 | Agents | LangGraph 1.0.9, LangChain Core 1.2, langchain-groq, langchain-google-genai |
-| LLM providers | Groq (primary), Google Gemini (embeddings for memory) |
+| LLM providers | Chosen by the admin: Groq, OpenAI, Anthropic, Google, Mistral, DeepSeek, xAI. See "Chat models" |
 | Database | PostgreSQL 16+ with `pgvector` extension |
 | State persistence | LangGraph `PostgresSaver` (checkpointer) + `PostgresStore` (long-term memory) |
 | Auth | JWT via `djangorestframework_simplejwt`, custom email-based user model |
@@ -31,8 +31,8 @@ Both agents stream tokens, tool calls, and results to the frontend over SSE. The
 
 - Python 3.12
 - PostgreSQL 16+ with `pgvector` available
-- A Groq API key — get one at https://console.groq.com
-- A Google AI Studio key for Gemini embeddings — https://aistudio.google.com
+- An API key for at least one model provider (for example Groq, https://console.groq.com)
+- Optional, for long-term memory: a key for a provider with embedding models (Google, OpenAI or Mistral)
 
 ### 1. Clone and create a venv
 
@@ -121,6 +121,7 @@ No chat model is named in the code. Which providers and models an installation u
 - **Model reference:** `<provider>:<model id>`. `GET /api/models/` lists the enabled ones and the default; the agent routes accept a reference as `model`.
 - **Defaults:** a default chat model, and a background model for titles, summaries and memory (one for all, or one per job). With no background model chosen, those jobs use the chat model.
 - **Setting it up:** the admin (the staff user created at deployment) uses **Settings → Models** in the app, which calls the routes under `/api/admin/models/`: add a provider with its API key, enable models, and set the defaults. Adding a provider asks it for its models with the key, which also proves the key works; a rejected key is not saved. Where a provider reports a model's context window and output limit, they are stored and shown. A model the provider does not list can be added by its id. A key is never returned by the API, only a short preview.
+- **Memory:** long-term memory needs an embedding model, which the admin chooses on the same page: a provider, a model, and either the key already saved for that provider or a key of its own. The model is tried before it is saved and has to produce vectors of 1536 numbers, the size the memory table stores; a model that cannot is rejected with the reason. With none chosen, memory is off and everything else works. While memories exist the model cannot be changed, because another model could not read them.
 - **Nothing set up:** the agent routes answer 503 with a message, and `GET /api/models/` returns an empty list.
 - **Upgrading:** an installation that already has users and `GROQ_API_KEY` set keeps the two Groq models it was using; the migration records them.
 
@@ -169,7 +170,7 @@ python manage.py encrypt_dsns             # encrypts them; safe to run again
 | `DEBUG` | `True` locally, `False` in production |
 | `DATABASE_URL` | Postgres URL — used by Django ORM (in prod) and LangGraph checkpointer (always) |
 | `GROQ_API_KEY` | Key for the Groq provider. Other providers have their own variable; see "Chat models" |
-| `GEMINI_API_KEY` | Embeddings for long-term memory |
+| `GEMINI_API_KEY` | Key for the Google provider. Used for memory when the admin chooses a Google embedding model with the provider's key |
 | `DSN_ENCRYPTION_KEY` | Optional, recommended in production. Encrypts saved connection strings. See "Saved connection encryption" |
 
 ### Local-only (when `DEBUG=True`)

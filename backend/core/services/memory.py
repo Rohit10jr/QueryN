@@ -24,20 +24,18 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from django.conf import settings
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langgraph.store.postgres import PostgresStore
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 
-from core.model_config import EMBEDDING_DIMS, EMBEDDING_MODEL
-from core.services import llm
+from core.model_config import EMBEDDING_DIMS
+from core.services import embeddings, llm
 
 logger = logging.getLogger(__name__)
 
 # Embedding width. MUST match what the model returns AND the pgvector column.
-# gemini-embedding-001 defaults to 3072 dims, so output_dimensionality is
-# pinned to this value below. Change one → change both, recreate the table.
+# An admin's embedding model is accepted only if it produces this size.
 EMBED_DIMS = EMBEDDING_DIMS
 
 # A new fact is skipped as a duplicate when an existing memory scores above
@@ -54,16 +52,31 @@ _pool = ConnectionPool(
     kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
 )
 
-_embeddings = GoogleGenerativeAIEmbeddings(
-    model=EMBEDDING_MODEL,
-    google_api_key=settings.GEMINI_API_KEY,
-    output_dimensionality=EMBED_DIMS,
-)
+# Embeds with the model the admin has chosen at the moment of the call, so
+# the store can be built here, before anything is set up.
+_embeddings = embeddings.ConfiguredEmbeddings()
 
 store = PostgresStore(
     _pool,
     index={"embed": _embeddings, "dims": EMBED_DIMS, "fields": ["content"]},
 )
+
+
+class MemoryOff(ValueError):
+    """Memory cannot be written because no embedding model is set up."""
+
+    def __init__(self):
+        super().__init__("Memory is off: an admin has not set up an embedding model.")
+
+
+def is_enabled() -> bool:
+    """Whether an embedding model is set up. Without one, memory is off."""
+    return embeddings.is_enabled()
+
+
+def has_memories() -> bool:
+    """Whether anyone has a stored memory."""
+    return bool(store.search(("memories",), limit=1))
 
 
 def setup_memory_store() -> None:
@@ -109,7 +122,7 @@ def _to_dict(item) -> dict:
 # ── Agent READ path ─────────────────────────────────────────────────────────
 def recall(user_id, query: str, limit: int = RECALL_LIMIT) -> list[dict]:
     """Return memories semantically relevant to `query`, best match first."""
-    if not query:
+    if not query or not is_enabled():
         return []
     try:
         hits = store.search(_namespace(user_id), query=query, limit=limit)
@@ -177,7 +190,7 @@ def extract_and_store(user_id, user_text: str, assistant_text: str) -> int:
     Designed to run AFTER the response is streamed (off the hot path). Returns
     the number of memories actually created. Skips secrets and near-duplicates.
     """
-    if not user_text:
+    if not user_text or not is_enabled():
         return 0
 
     result = _extractor().invoke(
@@ -227,6 +240,8 @@ def create_memory(user_id, content: str, category: str = "general") -> dict:
         raise ValueError("Memory content cannot be empty.")
     if looks_like_secret(content):
         raise ValueError("That looks like a credential — refusing to store it.")
+    if not is_enabled():
+        raise MemoryOff()
 
     namespace = _namespace(user_id)
     memory_id = uuid4().hex
@@ -247,6 +262,8 @@ def update_memory(user_id, memory_id: str, content: str) -> dict | None:
         raise ValueError("Memory content cannot be empty.")
     if looks_like_secret(content):
         raise ValueError("That looks like a credential — refusing to store it.")
+    if not is_enabled():
+        raise MemoryOff()
 
     namespace = _namespace(user_id)
     existing = store.get(namespace, memory_id)

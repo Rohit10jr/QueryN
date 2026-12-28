@@ -25,7 +25,9 @@ class MemoryListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response({"memories": ltm.list_memories(request.user.id)})
+        return Response(
+            {"memories": ltm.list_memories(request.user.id), "enabled": ltm.is_enabled()}
+        )
 
     def post(self, request):
         content = request.data.get("content", "")
