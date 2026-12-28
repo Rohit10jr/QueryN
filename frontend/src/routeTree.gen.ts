@@ -23,6 +23,7 @@ import { Route as SidebarLayoutChatLayoutRouteImport } from './routes/_sidebar-l
 import { Route as SidebarLayoutSettingsIndexRouteImport } from './routes/_sidebar-layout.settings.index'
 import { Route as SidebarLayoutChatLayoutIndexRouteImport } from './routes/_sidebar-layout._chat-layout.index'
 import { Route as SidebarLayoutSettingsUsageRouteImport } from './routes/_sidebar-layout.settings.usage'
+import { Route as SidebarLayoutSettingsModelsRouteImport } from './routes/_sidebar-layout.settings.models'
 import { Route as SidebarLayoutSettingsMemoryRouteImport } from './routes/_sidebar-layout.settings.memory'
 import { Route as SidebarLayoutSettingsAccountRouteImport } from './routes/_sidebar-layout.settings.account'
 import { Route as SidebarLayoutSchemaSlugRouteImport } from './routes/_sidebar-layout.schema.$slug'
@@ -100,6 +101,12 @@ const SidebarLayoutSettingsUsageRoute =
     path: '/usage',
     getParentRoute: () => SidebarLayoutSettingsRoute,
   } as any)
+const SidebarLayoutSettingsModelsRoute =
+  SidebarLayoutSettingsModelsRouteImport.update({
+    id: '/models',
+    path: '/models',
+    getParentRoute: () => SidebarLayoutSettingsRoute,
+  } as any)
 const SidebarLayoutSettingsMemoryRoute =
   SidebarLayoutSettingsMemoryRouteImport.update({
     id: '/memory',
@@ -139,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/schema/$slug': typeof SidebarLayoutSchemaSlugRoute
   '/settings/account': typeof SidebarLayoutSettingsAccountRoute
   '/settings/memory': typeof SidebarLayoutSettingsMemoryRoute
+  '/settings/models': typeof SidebarLayoutSettingsModelsRoute
   '/settings/usage': typeof SidebarLayoutSettingsUsageRoute
   '/settings/': typeof SidebarLayoutSettingsIndexRoute
 }
@@ -156,6 +164,7 @@ export interface FileRoutesByTo {
   '/schema/$slug': typeof SidebarLayoutSchemaSlugRoute
   '/settings/account': typeof SidebarLayoutSettingsAccountRoute
   '/settings/memory': typeof SidebarLayoutSettingsMemoryRoute
+  '/settings/models': typeof SidebarLayoutSettingsModelsRoute
   '/settings/usage': typeof SidebarLayoutSettingsUsageRoute
   '/settings': typeof SidebarLayoutSettingsIndexRoute
 }
@@ -176,6 +185,7 @@ export interface FileRoutesById {
   '/_sidebar-layout/schema/$slug': typeof SidebarLayoutSchemaSlugRoute
   '/_sidebar-layout/settings/account': typeof SidebarLayoutSettingsAccountRoute
   '/_sidebar-layout/settings/memory': typeof SidebarLayoutSettingsMemoryRoute
+  '/_sidebar-layout/settings/models': typeof SidebarLayoutSettingsModelsRoute
   '/_sidebar-layout/settings/usage': typeof SidebarLayoutSettingsUsageRoute
   '/_sidebar-layout/_chat-layout/': typeof SidebarLayoutChatLayoutIndexRoute
   '/_sidebar-layout/settings/': typeof SidebarLayoutSettingsIndexRoute
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/schema/$slug'
     | '/settings/account'
     | '/settings/memory'
+    | '/settings/models'
     | '/settings/usage'
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/schema/$slug'
     | '/settings/account'
     | '/settings/memory'
+    | '/settings/models'
     | '/settings/usage'
     | '/settings'
   id:
@@ -233,6 +245,7 @@ export interface FileRouteTypes {
     | '/_sidebar-layout/schema/$slug'
     | '/_sidebar-layout/settings/account'
     | '/_sidebar-layout/settings/memory'
+    | '/_sidebar-layout/settings/models'
     | '/_sidebar-layout/settings/usage'
     | '/_sidebar-layout/_chat-layout/'
     | '/_sidebar-layout/settings/'
@@ -349,6 +362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SidebarLayoutSettingsUsageRouteImport
       parentRoute: typeof SidebarLayoutSettingsRoute
     }
+    '/_sidebar-layout/settings/models': {
+      id: '/_sidebar-layout/settings/models'
+      path: '/models'
+      fullPath: '/settings/models'
+      preLoaderRoute: typeof SidebarLayoutSettingsModelsRouteImport
+      parentRoute: typeof SidebarLayoutSettingsRoute
+    }
     '/_sidebar-layout/settings/memory': {
       id: '/_sidebar-layout/settings/memory'
       path: '/memory'
@@ -399,6 +419,7 @@ const SidebarLayoutChatLayoutRouteWithChildren =
 interface SidebarLayoutSettingsRouteChildren {
   SidebarLayoutSettingsAccountRoute: typeof SidebarLayoutSettingsAccountRoute
   SidebarLayoutSettingsMemoryRoute: typeof SidebarLayoutSettingsMemoryRoute
+  SidebarLayoutSettingsModelsRoute: typeof SidebarLayoutSettingsModelsRoute
   SidebarLayoutSettingsUsageRoute: typeof SidebarLayoutSettingsUsageRoute
   SidebarLayoutSettingsIndexRoute: typeof SidebarLayoutSettingsIndexRoute
 }
@@ -406,6 +427,7 @@ interface SidebarLayoutSettingsRouteChildren {
 const SidebarLayoutSettingsRouteChildren: SidebarLayoutSettingsRouteChildren = {
   SidebarLayoutSettingsAccountRoute: SidebarLayoutSettingsAccountRoute,
   SidebarLayoutSettingsMemoryRoute: SidebarLayoutSettingsMemoryRoute,
+  SidebarLayoutSettingsModelsRoute: SidebarLayoutSettingsModelsRoute,
   SidebarLayoutSettingsUsageRoute: SidebarLayoutSettingsUsageRoute,
   SidebarLayoutSettingsIndexRoute: SidebarLayoutSettingsIndexRoute,
 }

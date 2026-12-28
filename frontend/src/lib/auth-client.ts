@@ -13,6 +13,8 @@ export interface SessionUser {
 	name: string;
 	firstName: string;
 	lastName: string;
+	/** May set up model providers and other installation-wide settings. */
+	isAdmin: boolean;
 }
 
 interface DjangoLoginResponse {
@@ -28,6 +30,7 @@ interface DjangoWhoami {
 	email: string;
 	first_name: string;
 	last_name: string;
+	is_admin?: boolean;
 }
 
 const toSessionUser = (u: DjangoWhoami): SessionUser => ({
@@ -35,6 +38,7 @@ const toSessionUser = (u: DjangoWhoami): SessionUser => ({
 	email: u.email,
 	firstName: u.first_name,
 	lastName: u.last_name,
+	isAdmin: u.is_admin === true,
 	name: `${u.first_name} ${u.last_name}`.trim() || u.email,
 });
 

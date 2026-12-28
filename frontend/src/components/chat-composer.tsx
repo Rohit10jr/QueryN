@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { ArrowUp, Square } from 'lucide-react';
 import type { AgentType } from '@/components/agent-picker';
 import { Button } from '@/components/ui/button';
 import { ConnectionPicker } from '@/components/connection-picker';
 import { ModelPicker, getStoredModel, persistModel, pickModel } from '@/components/model-picker';
 import { AgentPicker, getInitialAgent, persistAgent  } from '@/components/agent-picker';
+import { useSession } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
 import { useModelsQuery } from '@/queries/use-models-query';
 
@@ -40,6 +42,7 @@ export function ChatComposer({
 	// Persisted picks — survive navigations + reloads.
 	const [storedModel, setStoredModel] = useState<string | null>(() => getStoredModel());
 	const modelsQuery = useModelsQuery();
+	const isAdmin = useSession().data?.user.isAdmin === true;
 	const models = modelsQuery.data?.models ?? [];
 	const defaultModel = modelsQuery.data?.default ?? null;
 	// The saved pick only counts while an admin still has that model enabled.
@@ -168,7 +171,14 @@ export function ChatComposer({
 				)}
 				{noModelSetUp && (
 					<p className='px-3 pb-2 text-xs text-amber-600'>
-						No model is set up yet. An admin needs to enable one in Settings, under Models.
+						No model is set up yet.{' '}
+						{isAdmin ? (
+							<Link to='/settings/models' className='underline'>
+								Set one up in Settings, under Models.
+							</Link>
+						) : (
+							'An admin needs to enable one in Settings, under Models.'
+						)}
 					</p>
 				)}
 			</div>

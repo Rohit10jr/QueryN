@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 
 import { SHOTS, evidence } from './evidence';
 import { countSounds, failSqlAgent, ids, mockApi, signIn, testUser } from './mock-api';
+import { REJECTED_KEY, mockModelAdmin } from './mock-model-admin';
 import type { Page } from '@playwright/test';
 
 test.describe('signed out', () => {
@@ -167,6 +168,158 @@ test.describe('signed in', () => {
 		await page.locator('textarea').first().fill('How many titles?');
 		await expect(page.getByTitle('Send')).toBeDisabled();
 		await evidence(page, 'model-none-set-up--user');
+	});
+
+	test('an admin sees the providers, their models and the defaults', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		const groq = page.getByRole('region', { name: 'Groq' });
+		await expect(groq.getByText('Key …9f3a · 2 of 2 models enabled')).toBeVisible();
+		await expect(groq.getByLabel('test-model-large')).toBeChecked();
+		await expect(groq.getByText('131K context · 66K output')).toBeVisible();
+		await expect(page.getByLabel('Chat model')).toHaveValue('groq:test-model-large');
+		await expect(page.getByRole('link', { name: 'Models' })).toBeVisible();
+		// The saved key itself never reaches the page.
+		expect(await page.content()).not.toContain('test-key-ending-in');
+		expect(unhandled).toEqual([]);
+		await evidence(page, 'settings-models--admin');
+	});
+
+	test('an admin adds a provider, enables a model and it appears in the chat picker', async ({ page }) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await page.getByLabel('Provider').selectOption('anthropic');
+		await page.getByLabel('API key', { exact: true }).fill('a-key-ending-in-77aa');
+		await evidence(page, 'settings-models-add-provider--admin');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+		const anthropic = page.getByRole('region', { name: 'Anthropic' });
+		await expect(anthropic.getByText('Key …77aa · 0 of 1 models enabled')).toBeVisible();
+		await expect(page.getByLabel('API key', { exact: true })).toHaveValue('');
+		// The box follows the server's answer, so it is clicked and then awaited.
+		await anthropic.getByLabel('Test Writer 1').click();
+		await expect(anthropic.getByLabel('Test Writer 1')).toBeChecked();
+		await expect(anthropic.getByText('1 of 1 models enabled')).toBeVisible();
+		expect(admin.sent.at(-1)).toEqual({
+			key: 'PATCH providers/anthropic/',
+			body: { enabled_models: ['test-writer-1'] },
+		});
+
+		await page.goto('/');
+		await page.getByRole('button', { name: 'Model' }).click();
+		await expect(page.getByRole('menuitem', { name: /Test Writer 1/ })).toBeVisible();
+	});
+
+	test('a key the provider rejects is reported and the provider is not added', async ({ page }) => {
+		await mockApi(page);
+		await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await page.getByLabel('Provider').selectOption('openai');
+		await page.getByLabel('API key', { exact: true }).fill(REJECTED_KEY);
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+		await expect(page.getByText('The provider rejected this API key.')).toBeVisible();
+		await expect(page.getByRole('region', { name: 'OpenAI' })).toHaveCount(0);
+		await evidence(page, 'settings-models-rejected-key--admin');
+	});
+
+	test('a provider whose key is in the environment can be added without typing one', async ({ page }) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+		await page.getByLabel('Provider').selectOption('google_genai');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+		await expect(
+			page.getByRole('region', { name: 'Google' }).getByText('Key from the environment'),
+		).toBeVisible();
+		expect(admin.sent[0]).toEqual({ key: 'POST providers/', body: { provider: 'google_genai' } });
+	});
+
+	test('an admin adds a model by its id, changes a key and removes a provider', async ({ page }) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page);
+		await page.goto('/settings/models');
+		const groq = page.getByRole('region', { name: 'Groq' });
+
+		await groq.getByLabel('Model id to add to Groq').fill('vendor/typed-by-hand');
+		await groq.getByRole('button', { name: 'Add model' }).click();
+		await expect(groq.getByText('added by id')).toBeVisible();
+		await groq.getByRole('button', { name: 'Remove vendor/typed-by-hand' }).click();
+		await expect(groq.getByText('added by id')).toHaveCount(0);
+
+		await groq.getByRole('button', { name: 'Change key' }).click();
+		await groq.getByLabel('New API key for Groq').fill('another-key-ending-in-b2c4');
+		await groq.getByRole('button', { name: 'Save key' }).click();
+		await expect(groq.getByText('Key …b2c4')).toBeVisible();
+
+		await groq.getByRole('button', { name: 'Remove Groq' }).click();
+		await page.getByRole('button', { name: 'Remove', exact: true }).click();
+		await expect(page.getByText('No provider has been added yet.')).toBeVisible();
+		expect(admin.sent.map((s) => s.key)).toEqual([
+			'PATCH providers/groq/',
+			'PATCH providers/groq/',
+			'PATCH providers/groq/',
+			'DELETE providers/groq/',
+		]);
+	});
+
+	test('an admin sets the default chat model and a model for each background job', async ({ page }) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await page.getByLabel('Chat model').selectOption('groq:test-model-small');
+		await expect(page.getByLabel('Chat model')).toHaveValue('groq:test-model-small');
+		await page.getByLabel('A model for each').click();
+		await expect(page.getByLabel('A model for each')).toBeChecked();
+		await page.getByLabel(/^Titles/).selectOption('groq:test-model-small');
+		await expect(page.getByLabel(/^Summaries/)).toHaveValue('');
+
+		expect(admin.sent).toEqual([
+			{ key: 'PUT settings/', body: { chat_model: 'groq:test-model-small' } },
+			{ key: 'PUT settings/', body: { background_mode: 'per_job' } },
+			{ key: 'PUT settings/', body: { title_model: 'groq:test-model-small' } },
+		]);
+		await page.getByLabel(/^Memory/).scrollIntoViewIfNeeded();
+		await evidence(page, 'settings-models-per-job--admin');
+	});
+
+	test('someone who is not an admin has no Models page and no link to it', async ({ page }) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page, { isAdmin: false });
+		const adminCalls: string[] = [];
+		page.on('request', (r) => {
+			if (r.url().includes('/api/admin/')) adminCalls.push(r.url());
+		});
+		await page.goto('/settings/models');
+
+		await expect(page.getByText('Only an admin can set up model providers.')).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Models' })).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Memory' })).toBeVisible();
+		expect(adminCalls).toEqual([]);
+		expect(admin.sent).toEqual([]);
+		await evidence(page, 'settings-models--user');
+	});
+
+	test('with no model set up an admin is sent to the Models page', async ({ page }) => {
+		await mockApi(page);
+		await mockModelAdmin(page, { start: 'empty' });
+		await page.goto('/');
+
+		await page.getByRole('link', { name: 'Set one up in Settings, under Models.' }).click();
+
+		await expect(page).toHaveURL(/\/settings\/models$/);
+		await expect(page.getByText('No provider has been added yet.')).toBeVisible();
+		await expect(page.getByText('Enable at least one model above first.')).toBeVisible();
+		await evidence(page, 'model-none-set-up--admin');
 	});
 
 	const askSqlAgent = async (page: Page) => {

@@ -5,6 +5,8 @@ export interface SettingsSearchEntry {
 	title: string;
 	description?: string;
 	keywords?: string[];
+	/** Found by admins only. */
+	adminOnly?: boolean;
 }
 
 export const settingsSearchIndex: SettingsSearchEntry[] = [
@@ -71,5 +73,23 @@ export const settingsSearchIndex: SettingsSearchEntry[] = [
 			'remembered facts',
 			'long-term memory',
 		],
+	},
+	// ── Models (admins) ──────────────────────────────────────
+	{
+		page: '/settings/models',
+		pageLabel: 'Models',
+		title: 'Model providers',
+		description: 'Add a provider with its API key and choose which models people can use.',
+		keywords: ['api key', 'provider', 'llm', 'openai', 'anthropic', 'groq', 'google', 'mistral'],
+		adminOnly: true,
+	},
+	{
+		page: '/settings/models',
+		pageLabel: 'Models',
+		section: 'Default models',
+		title: 'Default models',
+		description: 'The chat model a new chat starts on, and the model for titles, summaries and memory.',
+		keywords: ['default', 'background', 'title', 'summary', 'memory'],
+		adminOnly: true,
 	},
 ];
