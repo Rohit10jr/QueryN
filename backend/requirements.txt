@@ -9,10 +9,13 @@ aiohttp==3.13.3
     #   django-sqlagent
     #   google-genai
     #   langchain-community
+    #   langchain-xai
 aiosignal==1.4.0
     # via
     #   aiohttp
     #   django-sqlagent
+annotated-doc==0.0.7
+    # via typer
 annotated-types==0.7.0
     # via
     #   django-sqlagent
@@ -61,6 +64,7 @@ colorama==0.4.6
     #   click
     #   django-sqlagent
     #   tqdm
+    #   typer
 cryptography==46.0.5
     # via
     #   django-sqlagent
@@ -113,6 +117,8 @@ et-xmlfile==2.0.0
     # via openpyxl
 fake-useragent==2.2.0
     # via django-sqlagent
+filelock==4.7.0
+    # via huggingface-hub
 filetype==1.2.0
     # via
     #   django-sqlagent
@@ -122,6 +128,8 @@ frozenlist==1.8.0
     #   aiohttp
     #   aiosignal
     #   django-sqlagent
+fsspec==2026.9.0
+    # via huggingface-hub
 google-auth==2.48.0
     # via
     #   django-sqlagent
@@ -146,6 +154,8 @@ h11==0.16.0
     #   httpcore
 h2==4.3.0
     # via django-sqlagent
+hf-xet==1.8.2 ; platform_machine == 'AMD64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'
+    # via huggingface-hub
 hpack==4.1.0
     # via
     #   django-sqlagent
@@ -160,6 +170,8 @@ httpx==0.28.1
     #   django-sqlagent
     #   google-genai
     #   groq
+    #   huggingface-hub
+    #   langchain-mistralai
     #   langgraph-sdk
     #   langsmith
     #   openai
@@ -167,6 +179,9 @@ httpx-sse==0.4.3
     # via
     #   django-sqlagent
     #   langchain-community
+    #   langchain-mistralai
+huggingface-hub==1.16.1
+    # via tokenizers
 hyperframe==6.1.0
     # via
     #   django-sqlagent
@@ -209,23 +224,35 @@ langchain-core==1.2.16
     #   langchain-anthropic
     #   langchain-classic
     #   langchain-community
+    #   langchain-deepseek
     #   langchain-google-genai
     #   langchain-groq
+    #   langchain-mistralai
     #   langchain-openai
     #   langchain-text-splitters
+    #   langchain-xai
     #   langgraph
     #   langgraph-checkpoint
     #   langgraph-prebuilt
+langchain-deepseek==1.0.1
+    # via django-sqlagent
 langchain-google-genai==4.2.1
     # via django-sqlagent
 langchain-groq==1.1.2
     # via django-sqlagent
-langchain-openai==1.1.10
+langchain-mistralai==1.1.1
     # via django-sqlagent
+langchain-openai==1.1.10
+    # via
+    #   django-sqlagent
+    #   langchain-deepseek
+    #   langchain-xai
 langchain-text-splitters==1.1.1
     # via
     #   django-sqlagent
     #   langchain-classic
+langchain-xai==1.2.2
+    # via django-sqlagent
 langgraph==1.0.9
     # via
     #   django-sqlagent
@@ -255,10 +282,14 @@ langsmith==0.7.6
     #   langchain-core
 lxml==6.0.2
     # via django-sqlagent
+markdown-it-py==4.4.0
+    # via rich
 marshmallow==3.26.2
     # via
     #   dataclasses-json
     #   django-sqlagent
+mdurl==0.1.2
+    # via markdown-it-py
 multidict==6.7.1
     # via
     #   aiohttp
@@ -296,6 +327,7 @@ packaging==26.0
     # via
     #   django-sqlagent
     #   gunicorn
+    #   huggingface-hub
     #   langchain-core
     #   langsmith
     #   marshmallow
@@ -347,10 +379,12 @@ pydantic==2.12.5
     #   langchain-classic
     #   langchain-core
     #   langchain-google-genai
+    #   langchain-mistralai
     #   langgraph
     #   langsmith
     #   openai
     #   pydantic-settings
+    #   typer
 pydantic-core==2.41.5
     # via
     #   django-sqlagent
@@ -359,6 +393,8 @@ pydantic-settings==2.13.1
     # via
     #   django-sqlagent
     #   langchain-community
+pygments==2.21.1
+    # via rich
 pyjwt==2.11.0
     # via
     #   django-sqlagent
@@ -382,6 +418,7 @@ pytz==2026.6
 pyyaml==6.0.3
     # via
     #   django-sqlagent
+    #   huggingface-hub
     #   langchain-classic
     #   langchain-community
     #   langchain-core
@@ -396,6 +433,7 @@ requests==2.32.5
     #   google-genai
     #   langchain-classic
     #   langchain-community
+    #   langchain-xai
     #   langsmith
     #   requests-toolbelt
     #   tiktoken
@@ -403,10 +441,14 @@ requests-toolbelt==1.0.0
     # via
     #   django-sqlagent
     #   langsmith
+rich==15.0.0
+    # via typer
 rsa==4.9.1
     # via
     #   django-sqlagent
     #   google-auth
+shellingham==1.5.4
+    # via typer
 six==1.17.0
     # via
     #   django-sqlagent
@@ -446,14 +488,19 @@ tiktoken==0.12.0
     # via
     #   django-sqlagent
     #   langchain-openai
+tokenizers==0.23.3
+    # via langchain-mistralai
 tomlkit==0.15.3
     # via snowflake-connector-python
 tqdm==4.67.3
     # via
     #   django-sqlagent
+    #   huggingface-hub
     #   openai
 trustcall==0.0.39
     # via django-sqlagent
+typer==0.30.1
+    # via huggingface-hub
 typing-extensions==4.15.0
     # via
     #   aiosignal
@@ -462,6 +509,7 @@ typing-extensions==4.15.0
     #   django-sqlagent
     #   google-genai
     #   groq
+    #   huggingface-hub
     #   langchain-core
     #   openai
     #   psycopg

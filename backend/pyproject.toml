@@ -55,10 +55,13 @@ dependencies = [
     "langchain-classic==1.0.1",
     "langchain-community==0.4.1",
     "langchain-core==1.2.16",
+    "langchain-deepseek==1.0.1",
     "langchain-google-genai==4.2.1",
     "langchain-groq==1.1.2",
+    "langchain-mistralai==1.1.1",
     "langchain-openai==1.1.10",
     "langchain-text-splitters==1.1.1",
+    "langchain-xai==1.2.2",
     "langgraph==1.0.9",
     "langgraph-checkpoint==4.0.0",
     "langgraph-checkpoint-postgres==3.0.4",
@@ -175,6 +178,7 @@ addopts = [
     "--tb=short",          # compact tracebacks
 ]
 markers = [
+    "no_models: start the test with no chat model set up.",
     "integration: hits external services (Groq, real DB beyond the test fixture). Skipped by default in CI fast lane.",
     "slow: takes > 1 second; safe to skip in tight feedback loops.",
 ]
