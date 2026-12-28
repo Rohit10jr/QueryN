@@ -1,6 +1,8 @@
+import { Faq } from './components/faq';
 import { Footer } from './components/footer';
 import { Hero } from './components/hero';
 import { Nav } from './components/nav';
+import { RunIt } from './components/run';
 import { Agents, Closing, Features, HowItWorks } from './components/sections';
 
 export function App() {
@@ -18,6 +20,8 @@ export function App() {
 				<Agents />
 				<HowItWorks />
 				<Features />
+				<RunIt />
+				<Faq />
 				<Closing />
 			</main>
 			<Footer />

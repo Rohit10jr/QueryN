@@ -125,7 +125,7 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
 	{
 		icon: <ListChecks size={18} />,
 		title: 'Every step in the open',
-		text: 'See each tool the agent used and the exact SQL it ran. Copy the query and run it yourself.',
+		text: 'See each tool the agent used and the exact SQL it ran, so you can check the answer.',
 	},
 	{
 		icon: <Repeat size={18} />,
