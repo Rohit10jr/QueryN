@@ -25,7 +25,7 @@ import pandas as pd
 import pyreadstat
 from django.conf import settings
 from langchain_community.utilities.sql_database import SQLDatabase
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, NoSuchModuleError, OperationalError, ProgrammingError
 
@@ -106,6 +106,44 @@ def restore_password(new_dsn: str, saved_dsn: str) -> str:
             "Enter the database password again when changing the host, port or user."
         )
     return new.set(password=saved.password).render_as_string(hide_password=False)
+
+
+# ── Read-only sessions on users' databases ──────────────────────────
+#
+# Queries on a user's database are checked as text before they run
+# (sql_toolkit.validate_read_only). This is the second line of defence: the
+# database itself is told the session may only read, so a statement that got
+# past the text check still cannot change anything.
+#
+# The statement runs once on every new connection. SQL Server has no such
+# session switch; there the protection is the text check and the permissions
+# of the database user in the DSN.
+READ_ONLY_SESSION_SQL = {
+    "sqlite": "PRAGMA query_only = ON",
+    "postgresql": "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY",
+    "mysql": "SET SESSION TRANSACTION READ ONLY",
+    "mariadb": "SET SESSION TRANSACTION READ ONLY",
+}
+
+
+def read_only_engine(dsn: str):
+    """An engine whose connections can read the database and not change it."""
+    engine = create_engine(dsn)
+    statement = READ_ONLY_SESSION_SQL.get(engine.dialect.name)
+    if statement:
+
+        @event.listens_for(engine, "connect")
+        def _make_session_read_only(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute(statement)
+            finally:
+                cursor.close()
+            # PostgreSQL undoes a session setting if the transaction it was
+            # made in is rolled back, which the pool does on first use.
+            dbapi_connection.commit()
+
+    return engine
 
 
 class ConnectionService:
@@ -461,6 +499,9 @@ class ConnectionService:
         """Create a live SQLDatabase instance from a stored connection,
         respecting the user's enabled/disabled schema and table preferences.
 
+        Its connections are read-only (see read_only_engine): this is the
+        database the agent and the saved-result routes run queries on.
+
         Defensively skips DB system schemas so connections introspected before
         the system-schema filter was added still work.
         """
@@ -475,14 +516,14 @@ class ConnectionService:
 
         if not enabled_schemas:
             # Nothing user-configured — let SQLDatabase do default discovery.
-            engine = create_engine(connection.dsn)
+            engine = read_only_engine(connection.dsn)
             return SQLDatabase(engine)
 
         # Single schema → scope SQLDatabase to it; pass bare table names.
         if len(enabled_schemas) == 1:
             schema = enabled_schemas[0]
             include_tables = [t["name"] for t in schema.get("tables", []) if t.get("enabled")]
-            engine = create_engine(connection.dsn)
+            engine = read_only_engine(connection.dsn)
             return SQLDatabase(
                 engine,
                 schema=schema["name"],
@@ -494,7 +535,7 @@ class ConnectionService:
         include_tables = [
             t["name"] for s in enabled_schemas for t in s.get("tables", []) if t.get("enabled")
         ]
-        engine = create_engine(connection.dsn)
+        engine = read_only_engine(connection.dsn)
         return SQLDatabase(
             engine,
             include_tables=include_tables or None,
