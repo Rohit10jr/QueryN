@@ -7,12 +7,15 @@ import type { FuseResult } from 'fuse.js';
 import type { SettingsSearchEntry } from '@/components/settings-search-index';
 
 import { settingsSearchIndex } from '@/components/settings-search-index';
+import { useSession } from '@/lib/auth-client';
 import { cn, hideIf } from '@/lib/utils';
 
 interface NavItem {
 	label: string;
 	to?: string;
 	type?: 'divider' | 'item';
+	/** Shown to admins only. */
+	adminOnly?: boolean;
 }
 
 const settingsNavItems: NavItem[] = [
@@ -23,6 +26,16 @@ const settingsNavItems: NavItem[] = [
 	{
 		label: 'Account',
 		to: '/settings/account',
+	},
+	{
+		label: 'Installation',
+		type: 'divider',
+		adminOnly: true,
+	},
+	{
+		label: 'Models',
+		to: '/settings/models',
+		adminOnly: true,
 	},
 	{
 		label: 'Observability',
@@ -61,6 +74,12 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 	const navigate = useNavigate();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState('');
+	const isAdmin = useSession().data?.user.isAdmin === true;
+	const navItems = settingsNavItems.filter((item) => isAdmin || !item.adminOnly);
+	const searchIndex = useMemo(
+		() => settingsSearchIndex.filter((entry) => isAdmin || !entry.adminOnly),
+		[isAdmin],
+	);
 
 	useEffect(() => {
 		const handleSlashKey = (e: KeyboardEvent) => {
@@ -79,7 +98,7 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 	}, [isCollapsed]);
 
 	const fuse = useMemo(() => {
-		return new Fuse(settingsSearchIndex, {
+		return new Fuse(searchIndex, {
 			keys: [
 				{ name: 'title', weight: 0.4 },
 				{ name: 'pageLabel', weight: 0.25 },
@@ -89,7 +108,7 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 			threshold: 0.4,
 			includeScore: true,
 		});
-	}, []);
+	}, [searchIndex]);
 
 	const results = useMemo(() => {
 		if (query.length < 2) {
@@ -173,7 +192,7 @@ export function SidebarSettingsNav({ isCollapsed }: SidebarSettingsNavProps) {
 				</div>
 			) : (
 				<nav className='flex flex-col gap-1 px-2 pt-2'>
-					{settingsNavItems.map((item) => {
+					{navItems.map((item) => {
 						if (item.type === 'divider') {
 							return (
 								<div

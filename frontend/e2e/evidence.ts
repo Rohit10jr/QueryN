@@ -32,6 +32,12 @@ export const SHOTS = [
 	'reset-password--anonymous',
 	'settings-memory--user',
 	'settings-usage--user',
+	'settings-models--admin',
+	'settings-models-add-provider--admin',
+	'settings-models-rejected-key--admin',
+	'settings-models-per-job--admin',
+	'settings-models--user',
+	'model-none-set-up--admin',
 ] as const;
 
 export type Shot = (typeof SHOTS)[number];
