@@ -47,6 +47,7 @@ from core.services.sql_prompt import build_system_prompt
 from core.services.sql_toolkit import (
     ChartType,
     build_chart_config,
+    chart_of,
     execute_sql_query,
     fill_chart_with_data,
     validate_read_only,
@@ -82,6 +83,10 @@ class UserContext:
     # returned. A model can get stuck sending the same query again and again;
     # a repeat is answered from here instead of being run.
     queries_run: dict = field(default_factory=dict)
+    # The query whose rows are in last_chart_data, and the (query, chart type)
+    # pairs already drawn in this turn, so no chart is drawn twice.
+    last_query_key: str = ""
+    charts_drawn: set = field(default_factory=set)
 
 
 # ── Limits on one question ─────────────────────────────────────────
@@ -136,39 +141,64 @@ def get_table_schema(table_names: str, runtime: ToolRuntime[UserContext]) -> str
     return db.get_table_info(names)
 
 
-@tool
+@tool(response_format="content_and_artifact")
 def run_sql_query(
     query: str,
     runtime: ToolRuntime[UserContext],
     # runtime: InjectedRuntime,
     for_chart: bool = False,
     chart_type: Optional[str] = None,
-) -> str:
+    chart_title: Optional[str] = None,
+) -> tuple[str, Optional[dict]]:
     """Execute a SQL query against the database and return results.
-    If the query is for charting, set for_chart=True and specify chart_type
-    (bar, line, doughnut, scatter). Chart queries MUST return exactly 2 columns.
+    If the user wants a chart, graph, plot or any visualisation, set
+    for_chart=True, chart_type (bar, line, doughnut, scatter) and a short
+    chart_title: the chart is then drawn for the user from this result, with
+    no further call. Chart queries MUST return exactly 2 columns (labels, values).
     NEVER run this without calling get_table_schema first!"""
     try:
         validate_read_only(query)
     except ValueError as e:
-        return f"ERROR: {e}"
+        return f"ERROR: {e}", None
 
-    earlier = runtime.context.queries_run.get(_query_key(query))
+    context = runtime.context
+    chart_type = _chart_kind(chart_type)
+    state = getattr(runtime, "state", None) or {}
+    user_text = _latest_user_text(state.get("messages") or [])
+
+    earlier = context.queries_run.get(_query_key(query))
     if earlier is not None:
+        chart_note, chart = "", None
         # The rows are put back for a chart: the model may be repeating the
         # query only to ask for one.
         if earlier["chart_data"] is not None:
             runtime.context.last_chart_data = {**earlier["chart_data"], "chart_type": chart_type}
+            runtime.context.last_query_key = _query_key(query)
+            chart_note, chart = _draw_chart_of_result(
+                context, user_text, for_chart, chart_type, chart_title
+            )
         return (
             f"{REPEATED_QUERY}: this exact query was already sent in this turn and was not "
             f"run again. It returned:\n{earlier['reply']}\n"
             "Do not send it again. Answer the user from this result, or send a different query."
-        )
+            f"{chart_note}"
+        ), chart
 
     reply = _run_and_describe(query, runtime, for_chart, chart_type)
-    chart_data = None if reply.startswith("ERROR") else runtime.context.last_chart_data
-    runtime.context.queries_run[_query_key(query)] = {"reply": reply, "chart_data": chart_data}
-    return reply
+    chart_data = None if reply.startswith("ERROR") else context.last_chart_data
+    context.queries_run[_query_key(query)] = {"reply": reply, "chart_data": chart_data}
+    if chart_data is None:
+        return reply, None
+    context.last_query_key = _query_key(query)
+    chart_note, chart = _draw_chart_of_result(
+        context, user_text, for_chart, chart_type, chart_title
+    )
+    return reply + chart_note, chart
+
+
+def _chartable(data: Optional[dict]) -> bool:
+    """A chart needs rows of exactly two columns: labels and values."""
+    return bool(data and data.get("rows") and len(data.get("columns") or []) == 2)
 
 
 def _run_and_describe(query: str, runtime, for_chart: bool, chart_type: Optional[str]) -> str:
@@ -226,10 +256,11 @@ def generate_chart(
     """Generate a Chart.js JSON config for visualizing the last query results.
     Only call this AFTER running a SQL query with for_chart=True.
     chart_type must be one of: bar, line, doughnut, scatter."""
-    try:
-        ct = ChartType[chart_type]
-    except KeyError:
-        return f"ERROR: Invalid chart type '{chart_type}'. Use: bar, line, doughnut, scatter."
+    named = chart_type
+    chart_type = _chart_kind(chart_type)
+    if chart_type is None:
+        return f"ERROR: Invalid chart type '{named}'. Use: bar, line, doughnut, scatter."
+    ct = ChartType[chart_type]
 
     # An error the model can act on is better than a chart with no data in it.
     cached = runtime.context.last_chart_data
@@ -246,13 +277,110 @@ def generate_chart(
             f"columns, then call generate_chart."
         )
 
+    drawn = (runtime.context.last_query_key, chart_type)
+    if drawn in runtime.context.charts_drawn:
+        return (
+            "This chart is already shown to the user. Do not draw it again; "
+            "describe what it shows."
+        )
+
     skeleton = json.dumps(build_chart_config(ct, title))
     try:
         filled = fill_chart_with_data(skeleton, columns, cached["rows"], chart_type)
     except Exception as e:
         logger.warning("fill_chart_with_data failed: %s", e)
         return f"ERROR: The chart could not be built from the last query result: {e}"
+    runtime.context.charts_drawn.add(drawn)
     return f"CHART_JSON:{filled}"
+
+
+# ── Drawing a chart the model asked for, or forgot ─────────────────
+
+# Words in the user's message that mean a picture of the data is wanted.
+_WANTS_CHART = re.compile(
+    r"\b(chart|charts|graph|graphs|plot|plots|plotted|visuali[sz]e|visuali[sz]ation|"
+    r"histogram|pie|doughnut|donut|bar chart|line chart)\b",
+    re.IGNORECASE,
+)
+_TYPE_WORDS = (
+    ("scatter", re.compile(r"\bscatter", re.IGNORECASE)),
+    ("doughnut", re.compile(r"\b(pie|doughnut|donut|share|proportion)\b", re.IGNORECASE)),
+    ("line", re.compile(r"\b(line|trend|over time|per year|per month|by year|by month)\b", re.I)),
+)
+
+
+def _chart_type_from_words(text: str) -> str:
+    for kind, pattern in _TYPE_WORDS:
+        if pattern.search(text or ""):
+            return kind
+    return "bar"
+
+
+def _values_are_numbers(rows: list) -> bool:
+    return bool(rows) and all(
+        isinstance(row[1], (int, float)) and not isinstance(row[1], bool) for row in rows
+    )
+
+
+def _chart_kind(chart_type: Optional[str]) -> Optional[str]:
+    """The chart type a model named, in the four names the charts use.
+
+    Models write "pie", "donut" or "column" as often as the exact names.
+    """
+    name = (chart_type or "").strip().lower()
+    name = {"pie": "doughnut", "donut": "doughnut", "column": "bar", "area": "line"}.get(name, name)
+    return name if name in ChartType.__members__ else None
+
+
+def _draw_chart_of_result(
+    context: UserContext, user_text: str, for_chart: bool, chart_type, chart_title
+) -> tuple[str, Optional[dict]]:
+    """Draw the chart of the query that has just run, if one is wanted.
+
+    Some models run the query for a chart and then answer in words, never
+    calling generate_chart. So the chart is drawn here, with the query, in
+    two cases:
+
+    1. The model marked the query as being for a chart.
+    2. It did not, but the user asked for a chart in so many words and the
+       result is plainly chartable (two columns, the second one numbers).
+       Drawn once per question, so an exploratory query does not add charts.
+
+    Returns what to tell the model, and the chart for the user. The chart
+    travels beside the tool's reply, not in it: the model never reads it.
+    """
+    data = context.last_chart_data
+    asked_by_model = bool(for_chart or chart_type)
+    if not _chartable(data):
+        if not asked_by_model:
+            return "", None
+        columns = (data or {}).get("columns") or []
+        return (
+            "\nNo chart was drawn: a chart needs rows of exactly 2 columns (labels, values) "
+            f"and this result has {len(columns)}. Send a query that selects 2 columns."
+        ), None
+    if not asked_by_model:
+        asked_in_words = bool(_WANTS_CHART.search(user_text or ""))
+        if not asked_in_words or context.charts_drawn or not _values_are_numbers(data["rows"]):
+            return "", None
+
+    kind = _chart_kind(chart_type) or _chart_type_from_words(user_text)
+    if (context.last_query_key, kind) in context.charts_drawn:
+        return "\nThe chart of this result is already shown to the user.", None
+    columns = data["columns"]
+    title = chart_title or f"{columns[1]} by {columns[0]}"
+    try:
+        skeleton = json.dumps(build_chart_config(ChartType[kind], title))
+        filled = fill_chart_with_data(skeleton, columns, data["rows"], kind)
+    except Exception as e:
+        logger.warning("A requested chart could not be drawn: %s", e)
+        return "", None
+    context.charts_drawn.add((context.last_query_key, kind))
+    note = (
+        f"\nA {kind} chart of this result is now shown to the user. Do not call "
+        "generate_chart for it; call generate_chart only for a different chart type."
+    )
+    return note, {"chart": {"chartjs_json": filled, "chart_type": kind, "title": title}}
 
 
 # ── LLM & Graph (compiled once, reused per request) ────────────────
@@ -590,6 +718,20 @@ sql_agent = sql_graph.compile(checkpointer=_checkpointer, store=ltm.store)
 # ── SSE helpers ────────────────────────────────────────────────────
 
 
+def _tool_outputs(messages):
+    """Each tool result as (name, content, None), and after a query result that
+    came with a chart, the chart as ("generate_chart", content, its arguments)."""
+    for message in messages:
+        name = getattr(message, "name", None)
+        if not name:
+            continue
+        yield name, str(getattr(message, "content", "") or ""), None
+        chart = chart_of(message) if name == "run_sql_query" else None
+        if chart:
+            arguments = {"chart_type": chart["chart_type"], "title": chart["title"]}
+            yield "generate_chart", f"CHART_JSON:{chart['chartjs_json']}", arguments
+
+
 def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload)}\n\n"
 
@@ -872,11 +1014,17 @@ class SqlAgent(APIView):
 
                             elif node_name == "tools":
                                 # Tool node finished: surface tool results + persist run/chart results
-                                for msg in messages:
-                                    name = getattr(msg, "name", None)
-                                    content = str(getattr(msg, "content", "") or "")
-                                    if not name:
-                                        continue
+                                for name, content, drawn_with_query in _tool_outputs(messages):
+                                    if drawn_with_query is not None:
+                                        # A chart drawn together with the query: shown to
+                                        # the client as the chart tool's own step.
+                                        yield _sse(
+                                            {
+                                                "type": "tool_start",
+                                                "name": name,
+                                                "args": drawn_with_query,
+                                            }
+                                        )
 
                                     # Charts ship a full Chart.js JSON in `content` and are
                                     # rendered by the frontend — never truncate those.

@@ -45,7 +45,8 @@ def runs(mocker):
 
 
 def query(context, sql, **flags):
-    return run_sql_query.func(query=sql, runtime=SimpleNamespace(context=context), **flags)
+    """What the model reads back from the query tool."""
+    return run_sql_query.func(query=sql, runtime=SimpleNamespace(context=context), **flags)[0]
 
 
 # ── The same query twice ────────────────────────────────────────────
@@ -101,13 +102,25 @@ def test_a_chart_can_still_be_drawn_after_a_repeated_query(context):
     """A model may send the query again only to ask for a chart of it."""
     query(context, SQL)
     query(context, "SELECT name FROM items")  # another query in between
-    query(context, SQL, for_chart=True, chart_type="bar")
+    repeat = query(context, SQL)
 
     chart = generate_chart.func(
         chart_type="bar", title="Stock", runtime=SimpleNamespace(context=context)
     )
 
+    assert repeat.startswith(REPEATED_QUERY)
     assert chart.startswith("CHART_JSON:") and "apple" in chart
+
+
+def test_a_repeated_query_marked_for_a_chart_brings_the_chart(context):
+    query(context, SQL)
+
+    reply, drawn = run_sql_query.func(
+        query=SQL, runtime=SimpleNamespace(context=context), for_chart=True, chart_type="line"
+    )
+
+    assert reply.startswith(REPEATED_QUERY) and "line chart of this result is now shown" in reply
+    assert drawn["chart"]["chart_type"] == "line" and "apple" in drawn["chart"]["chartjs_json"]
 
 
 def test_the_next_question_starts_with_nothing_remembered(context, runs):
