@@ -374,7 +374,7 @@ export function ConnectionFormDialog({
                     Examples: <code>postgresql://...</code>,{" "}
                     <code>mysql://...</code>,{" "}
                     <code>sqlite:///path/to/file.db</code>,{" "}
-                    <code>mssql+pyodbc://...</code>
+                    <code>mssql://...</code>
                   </p>
                   {!isSqliteDsn(dsn) && <ReadOnlyUserHint />}
                 </div>
