@@ -61,7 +61,7 @@ def test_a_driver_that_is_not_installed_is_named_in_the_error():
 
     message = str(error.value)
     assert "'pyodbc' is not installed" in message
-    assert "mssql://user:password@host/db" in message
+    assert "without a driver, for example 'mssql://" in message
 
 
 def test_sql_server_sessions_roll_back_instead_of_committing():
