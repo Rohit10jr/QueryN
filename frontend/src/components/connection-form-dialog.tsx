@@ -72,6 +72,23 @@ const FILE_TYPE_EXTENSIONS: Record<Exclude<SourceType, "database">, string[]> = 
   sas7bdat: [".sas7bdat"],
 };
 
+function isSqliteDsn(dsn: string): boolean {
+  return dsn.trim().toLowerCase().startsWith("sqlite");
+}
+
+/**
+ * Advice for connections to a database server. A SQLite file or an uploaded
+ * file has no database user, so the advice is not shown for those.
+ */
+function ReadOnlyUserHint() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      QueryN only reads from your database. For extra safety, connect with a
+      database user that has read-only permission.
+    </p>
+  );
+}
+
 function extensionOf(filename: string): string {
   const dot = filename.lastIndexOf(".");
   return dot === -1 ? "" : filename.slice(dot).toLowerCase();
@@ -258,6 +275,7 @@ export function ConnectionFormDialog({
                     the host, port or user requires typing the password again.
                   </p>
                 )}
+                {!isSqliteDsn(dsn) && <ReadOnlyUserHint />}
                 {dsn !== originalDsn && (
                   <p className="text-xs text-amber-600">
                     Changing the DSN re-introspects the schema; your table
@@ -358,6 +376,7 @@ export function ConnectionFormDialog({
                     <code>sqlite:///path/to/file.db</code>,{" "}
                     <code>mssql+pyodbc://...</code>
                   </p>
+                  {!isSqliteDsn(dsn) && <ReadOnlyUserHint />}
                 </div>
               ) : (
                 <div className="space-y-1.5">

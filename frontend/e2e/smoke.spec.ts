@@ -175,6 +175,37 @@ test.describe('signed in', () => {
 		expect(unhandled).toEqual([]);
 	});
 
+	test('the connection dialog advises a read-only user for database servers only', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/connections');
+		const advice = page.getByText('connect with a database user that has read-only permission');
+
+		await page.getByRole('button', { name: 'New connection' }).first().click();
+		await expect(page.getByLabel('DSN')).toBeVisible();
+		await expect(advice).toBeVisible();
+		await evidence(page, 'connection-add-dialog--user');
+
+		await page.getByLabel('DSN').fill('sqlite:///data/shop.db');
+		await expect(advice).toBeHidden();
+
+		await page.getByText('CSV file').click();
+		await expect(page.getByLabel('DSN')).toBeHidden();
+		await expect(advice).toBeHidden();
+		await evidence(page, 'connection-add-dialog-file--user');
+		await page.keyboard.press('Escape');
+
+		const server = page.locator('div.border', { hasText: 'Warehouse' }).first();
+		await server.getByTitle('Edit').click();
+		await expect(advice).toBeVisible();
+		await page.keyboard.press('Escape');
+
+		const file = page.locator('div.border', { hasText: 'Netflix (sample)' }).first();
+		await file.getByTitle('Edit').click();
+		await expect(page.getByLabel('DSN')).toHaveValue(/^sqlite/);
+		await expect(advice).toBeHidden();
+		expect(unhandled).toEqual([]);
+	});
+
 	test('a schema project shows its tables and diagram', async ({ page }) => {
 		const unhandled = await mockApi(page);
 		await page.goto(`/schema/${ids.schemaSlug}`);
