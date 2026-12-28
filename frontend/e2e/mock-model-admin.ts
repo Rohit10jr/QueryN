@@ -52,6 +52,16 @@ const LISTED: Record<string, Omit<Model, 'enabled' | 'custom' | 'unlisted'>[]> =
 	],
 };
 
+/** Embedding models each provider "lists", with the vector size each can produce. */
+const EMBEDDING_MODELS: Record<string, { id: string; name: string; fits: boolean; size: number }[]> = {
+	google_genai: [{ id: 'test-embedding', name: 'Test Embedding', fits: true, size: 1536 }],
+	openai: [
+		{ id: 'test-embed-small', name: 'test-embed-small', fits: true, size: 1536 },
+		{ id: 'test-embed-fixed', name: 'test-embed-fixed', fits: false, size: 1024 },
+	],
+};
+const EMBEDDING_LABELS: Record<string, string> = { google_genai: 'Google', openai: 'OpenAI' };
+
 /** A key the stand-in's providers reject. */
 export const REJECTED_KEY = 'a-key-the-provider-rejects';
 
@@ -65,7 +75,11 @@ export interface ModelAdminMock {
 
 export async function mockModelAdmin(
 	page: Page,
-	{ isAdmin = true, start = 'groq' }: { isAdmin?: boolean; start?: 'groq' | 'empty' } = {},
+	{
+		isAdmin = true,
+		start = 'groq',
+		memoriesExist = false,
+	}: { isAdmin?: boolean; start?: 'groq' | 'empty'; memoriesExist?: boolean } = {},
 ): Promise<ModelAdminMock> {
 	const providers: Provider[] = [];
 	const settings = {
@@ -77,6 +91,35 @@ export async function mockModelAdmin(
 		memory_model: '',
 	};
 	const sent: ModelAdminMock['sent'] = [];
+	const embedding = { provider: '', model: '', same_key: true, ownKey: '', builtWith: '' };
+	if (memoriesExist) {
+		Object.assign(embedding, {
+			provider: 'google_genai',
+			model: 'test-embedding',
+			builtWith: 'google_genai:test-embedding',
+		});
+	}
+	const providerKey = (slug: string) =>
+		providers.find((p) => p.provider === slug)?.apiKey || (KEY_IN_ENVIRONMENT.includes(slug) ? 'env-key-env1' : '');
+	const embeddingState = () => {
+		const shared = embedding.provider ? providerKey(embedding.provider) : '';
+		const key = embedding.same_key ? shared : embedding.ownKey;
+		return {
+			provider: embedding.provider,
+			model: embedding.model,
+			same_key: embedding.same_key,
+			key_source: !embedding.provider || !key ? 'none' : embedding.same_key ? 'provider' : 'own',
+			key_preview: key ? `…${key.slice(-4)}` : '',
+			enabled: !!embedding.provider && !!key,
+			dimensions: 1536,
+			locked_to: memoriesExist ? embedding.builtWith : '',
+			providers: Object.entries(EMBEDDING_LABELS).map(([provider, label]) => ({
+				provider,
+				label,
+				has_provider_key: !!providerKey(provider),
+			})),
+		};
+	};
 
 	const listed = (slug: string): Model[] =>
 		LISTED[slug].map((m) => ({ ...m, enabled: false, custom: false, unlisted: false }));
@@ -132,6 +175,7 @@ export async function mockModelAdmin(
 			settings,
 			enabled_models: enabled,
 			default_model: settings.chat_model || enabled[0]?.id || null,
+			embedding: embeddingState(),
 		};
 	};
 
@@ -168,6 +212,67 @@ export async function mockModelAdmin(
 			}
 			providers.push({ provider: slug, label: LABELS[slug], apiKey, models: listed(slug) });
 			return json(route, state(), 201);
+		}
+		if (path === 'embedding/models/' || path === 'embedding/') {
+			const slug = String(body.provider ?? '');
+			if (method === 'PUT' && !slug) {
+				Object.assign(embedding, { provider: '', model: '', same_key: true, ownKey: '' });
+				return json(route, state());
+			}
+			const typed = typeof body.api_key === 'string' ? body.api_key : '';
+			const key =
+				body.same_key === false
+					? typed || (embedding.provider === slug ? embedding.ownKey : '')
+					: providerKey(slug);
+			if (!key) {
+				return json(
+					route,
+					{ error: 'There is no API key for this provider. Enter one, or add the provider above.' },
+					400,
+				);
+			}
+			if (key === REJECTED_KEY) {
+				return json(route, { error: 'The provider rejected this API key.' }, 400);
+			}
+			const offered = EMBEDDING_MODELS[slug] ?? [];
+			if (method === 'POST') {
+				return json(route, { models: offered.map(({ id, name }) => ({ id, name })) });
+			}
+			const found = offered.find((m) => m.id === body.model);
+			const ref = `${slug}:${String(body.model)}`;
+			if (memoriesExist && embedding.builtWith && embedding.builtWith !== ref) {
+				return json(
+					route,
+					{
+						error:
+							`Memories were stored with another embedding model (${embedding.builtWith}), ` +
+							'and a different model cannot read them. Changing the model while memories exist is not supported yet.',
+					},
+					409,
+				);
+			}
+			if (!found) {
+				return json(route, { error: 'The provider does not have this embedding model.' }, 400);
+			}
+			if (!found.fits) {
+				return json(
+					route,
+					{
+						error:
+							`This model produces vectors of ${found.size} numbers. Memory needs 1536, ` +
+							'so choose a model that produces that size or can be asked for it.',
+					},
+					400,
+				);
+			}
+			Object.assign(embedding, {
+				provider: slug,
+				model: found.id,
+				same_key: body.same_key !== false,
+				ownKey: body.same_key === false ? key : '',
+				builtWith: ref,
+			});
+			return json(route, state());
 		}
 		if (method === 'PUT' && path === 'settings/') {
 			Object.assign(settings, body);

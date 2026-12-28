@@ -190,7 +190,7 @@ test.describe('signed in', () => {
 		const admin = await mockModelAdmin(page);
 		await page.goto('/settings/models');
 
-		await page.getByLabel('Provider').selectOption('anthropic');
+		await page.getByLabel('Provider', { exact: true }).selectOption('anthropic');
 		await page.getByLabel('API key', { exact: true }).fill('a-key-ending-in-77aa');
 		await evidence(page, 'settings-models-add-provider--admin');
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -217,7 +217,7 @@ test.describe('signed in', () => {
 		await mockModelAdmin(page);
 		await page.goto('/settings/models');
 
-		await page.getByLabel('Provider').selectOption('openai');
+		await page.getByLabel('Provider', { exact: true }).selectOption('openai');
 		await page.getByLabel('API key', { exact: true }).fill(REJECTED_KEY);
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 
@@ -232,7 +232,7 @@ test.describe('signed in', () => {
 		await page.goto('/settings/models');
 
 		await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
-		await page.getByLabel('Provider').selectOption('google_genai');
+		await page.getByLabel('Provider', { exact: true }).selectOption('google_genai');
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 
 		await expect(
@@ -355,6 +355,113 @@ test.describe('signed in', () => {
 		]);
 		await page.getByLabel(/^Memory/).scrollIntoViewIfNeeded();
 		await evidence(page, 'settings-models-per-job--admin');
+	});
+
+	test('an admin turns memory on with the chat provider\'s key', async ({ page }) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await expect(page.getByText('Memory is off. Everything else works without it.')).toBeVisible();
+		await page.getByLabel('Embedding provider').selectOption('google_genai');
+		await expect(page.getByLabel('Use the same API key as the chat provider')).toBeChecked();
+		await expect(page.getByLabel('Embedding API key')).toHaveCount(0);
+		await page.getByRole('button', { name: 'List models' }).click();
+		await page.getByRole('button', { name: 'test-embedding', exact: true }).click();
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+		await expect(page.getByText('Memory is on, using test-embedding.')).toBeVisible();
+		expect(admin.sent.at(-1)).toEqual({
+			key: 'PUT embedding/',
+			body: { provider: 'google_genai', model: 'test-embedding', same_key: true },
+		});
+		await page.getByText('Memory is on, using test-embedding.').scrollIntoViewIfNeeded();
+		await evidence(page, 'settings-models-memory--admin');
+	});
+
+	test('a provider that is not a chat provider needs its own embedding key', async ({ page }) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await page.getByLabel('Embedding provider').selectOption('openai');
+		await expect(page.getByLabel('Use the same API key as the chat provider')).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+		await page.getByLabel('Embedding API key').fill('an-embedding-key-ending-in-4d4d');
+		await page.getByLabel('Embedding model').fill('test-embed-small');
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+		await expect(page.getByText('Memory is on, using test-embed-small.')).toBeVisible();
+		expect(admin.sent.at(-1)?.body).toEqual({
+			provider: 'openai',
+			model: 'test-embed-small',
+			same_key: false,
+			api_key: 'an-embedding-key-ending-in-4d4d',
+		});
+		// The key is not kept in the form once it is saved.
+		await expect(page.getByLabel('Embedding API key')).toHaveValue('');
+		await expect(page.getByLabel('Embedding API key')).toHaveAttribute('placeholder', /Saved key …4d4d/);
+	});
+
+	test('an embedding model of the wrong size is rejected and the admin is told why', async ({ page }) => {
+		await mockApi(page);
+		await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await page.getByLabel('Embedding provider').selectOption('openai');
+		await page.getByLabel('Embedding API key').fill('an-embedding-key-ending-in-4d4d');
+		await page.getByLabel('Embedding model').fill('test-embed-fixed');
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+		await expect(page.getByRole('alert')).toHaveText(
+			'This model produces vectors of 1024 numbers. Memory needs 1536, so choose a model that produces that size or can be asked for it.',
+		);
+		await expect(page.getByText('Memory is off. Everything else works without it.')).toBeVisible();
+		await page.getByRole('alert').scrollIntoViewIfNeeded();
+		await evidence(page, 'settings-models-memory-wrong-size--admin');
+	});
+
+	test('while memories exist another embedding model is refused, and memory can be turned off', async ({
+		page,
+	}) => {
+		await mockApi(page);
+		const admin = await mockModelAdmin(page, { memoriesExist: true });
+		await page.goto('/settings/models');
+
+		await expect(page.getByText('the model cannot be changed while memories exist')).toBeVisible();
+		await page.getByLabel('Embedding provider').selectOption('openai');
+		await page.getByLabel('Embedding API key').fill('an-embedding-key-ending-in-4d4d');
+		await page.getByLabel('Embedding model').fill('test-embed-small');
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(page.getByRole('alert')).toContainText('not supported yet');
+		await page.getByRole('alert').scrollIntoViewIfNeeded();
+		await evidence(page, 'settings-models-memory-locked--admin');
+
+		await page.getByLabel('Embedding provider').selectOption('');
+		await page.getByRole('button', { name: 'Turn memory off' }).click();
+		await expect(page.getByText('Memory is off. Everything else works without it.')).toBeVisible();
+		expect(admin.sent.at(-1)).toEqual({ key: 'PUT embedding/', body: { provider: '' } });
+	});
+
+	test('with memory off the Memory page says so and nothing can be added', async ({ page }) => {
+		await mockApi(page);
+		await page.route('**/api/memories/', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					memories: [{ id: 'm1', content: 'Prefers PostgreSQL', category: 'general', source: 'user' }],
+					enabled: false,
+				}),
+			}),
+		);
+		await page.goto('/settings/memory');
+
+		await expect(page.getByRole('status')).toContainText('Memory is off');
+		await expect(page.getByRole('status')).toContainText('An admin can turn it on');
+		await expect(page.getByPlaceholder('Add something you want the assistant to remember…')).toBeDisabled();
+		await expect(page.getByText('Prefers PostgreSQL')).toBeVisible();
+		await evidence(page, 'settings-memory-off--user');
 	});
 
 	test('someone who is not an admin has no Models page and no link to it', async ({ page }) => {
