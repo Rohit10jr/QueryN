@@ -55,6 +55,14 @@ def test_the_installed_drivers_load(dsn, driver):
     assert read_only_engine(dsn).driver == driver
 
 
+def test_the_snowflake_driver_loads_and_reads_database_and_schema():
+    engine = read_only_engine(f"snowflake://{LOGIN}@account/SALES/PUBLIC?warehouse=WH")
+
+    assert engine.dialect.name == "snowflake"
+    assert engine.url.database == "SALES/PUBLIC"
+    assert with_installed_driver("snowflake://account/SALES") == "snowflake://account/SALES"
+
+
 def test_a_driver_that_is_not_installed_is_named_in_the_error():
     with pytest.raises(ConnectionError) as error:
         ConnectionService.validate_and_connect(f"mssql+pyodbc://{LOGIN}@db/shop")
