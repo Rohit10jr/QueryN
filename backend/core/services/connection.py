@@ -54,11 +54,17 @@ SYSTEM_SCHEMAS = {
 }
 
 
-def _is_user_schema(name: str) -> bool:
+# SQL Server lists its built-in roles as schemas. They hold no user tables.
+MSSQL_SYSTEM_SCHEMAS = {"guest"}
+
+
+def _is_user_schema(name: str, dialect: str = "") -> bool:
     """True for application schemas; False for DB-internal system schemas."""
     if not name:
         return False
     if name in SYSTEM_SCHEMAS:
+        return False
+    if dialect == "mssql" and (name in MSSQL_SYSTEM_SCHEMAS or name.startswith("db_")):
         return False
     if name.startswith("pg_"):  # pg_temp_1, pg_toast_temp_1, etc.
         return False
@@ -108,6 +114,30 @@ def restore_password(new_dsn: str, saved_dsn: str) -> str:
     return new.set(password=saved.password).render_as_string(hide_password=False)
 
 
+# ── Database drivers ────────────────────────────────────────────────
+#
+# A DSN that names only the database ("mysql://...") makes SQLAlchemy look for
+# its own default driver, which is not the one installed here. These are the
+# installed ones; a DSN that names a driver itself ("mssql+pyodbc://...") is
+# left alone and fails with DRIVER_NOT_INSTALLED if that driver is missing.
+INSTALLED_DRIVERS = {
+    "mysql": "mysql+pymysql",
+    "mariadb": "mariadb+pymysql",
+    "mssql": "mssql+pymssql",
+}
+DRIVER_NOT_INSTALLED = (
+    "The database driver '{driver}' is not installed. Write the connection "
+    "string without a driver, for example '{plain}://user:password@host/db'."  # pragma: allowlist secret
+)
+
+
+def with_installed_driver(dsn: str) -> str:
+    """The same DSN, naming the installed driver when it names none."""
+    scheme, separator, rest = dsn.partition("://")
+    driver = INSTALLED_DRIVERS.get(scheme.strip().lower())
+    return f"{driver}{separator}{rest}" if driver and separator else dsn
+
+
 # ── Read-only sessions on users' databases ──────────────────────────
 #
 # Queries on a user's database are checked as text before they run
@@ -116,8 +146,8 @@ def restore_password(new_dsn: str, saved_dsn: str) -> str:
 # past the text check still cannot change anything.
 #
 # The statement runs once on every new connection. SQL Server has no such
-# session switch; there the protection is the text check and the permissions
-# of the database user in the DSN.
+# session switch, so there every transaction is rolled back instead of
+# committed: nothing a query changes is ever kept.
 READ_ONLY_SESSION_SQL = {
     "sqlite": "PRAGMA query_only = ON",
     "postgresql": "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY",
@@ -128,7 +158,7 @@ READ_ONLY_SESSION_SQL = {
 
 def read_only_engine(dsn: str):
     """An engine whose connections can read the database and not change it."""
-    engine = create_engine(dsn)
+    engine = create_engine(with_installed_driver(dsn))
     statement = READ_ONLY_SESSION_SQL.get(engine.dialect.name)
     if statement:
 
@@ -143,6 +173,9 @@ def read_only_engine(dsn: str):
             # made in is rolled back, which the pool does on first use.
             dbapi_connection.commit()
 
+    elif engine.dialect.name == "mssql":
+        engine.dialect.do_commit = lambda dbapi_connection: dbapi_connection.rollback()
+
     return engine
 
 
@@ -153,6 +186,7 @@ class ConnectionService:
     def validate_and_connect(dsn: str) -> SQLDatabase:
         """Try connecting to the database via DSN. Returns a live SQLDatabase instance.
         Falls back to host.docker.internal if localhost fails."""
+        dsn = with_installed_driver(dsn)
         try:
             db = SQLDatabase.from_uri(dsn)
             database = db._engine.url.database
@@ -177,6 +211,12 @@ class ConnectionService:
         except NoSuchModuleError as e:
             raise ConnectionError(f"Database type not supported: {e}")
 
+        except ModuleNotFoundError as e:
+            scheme = dsn.partition("://")[0]
+            raise ConnectionError(
+                DRIVER_NOT_INSTALLED.format(driver=e.name, plain=scheme.partition("+")[0])
+            )
+
         except ProgrammingError as e:
             if "Must specify the full search path" in str(e):
                 raise ConnectionError(
@@ -197,7 +237,9 @@ class ConnectionService:
         Returns the options dict: {"schemas": [{"name": ..., "enabled": True, "tables": [...]}]}"""
         engine = db._engine
         inspector = inspect(engine)
-        schema_names = [n for n in inspector.get_schema_names() if _is_user_schema(n)]
+        schema_names = [
+            n for n in inspector.get_schema_names() if _is_user_schema(n, engine.dialect.name)
+        ]
 
         schemas = []
         for schema_name in schema_names:
@@ -224,7 +266,9 @@ class ConnectionService:
         - Removed tables are dropped"""
         engine = db._engine
         inspector = inspect(engine)
-        schema_names = [n for n in inspector.get_schema_names() if _is_user_schema(n)]
+        schema_names = [
+            n for n in inspector.get_schema_names() if _is_user_schema(n, engine.dialect.name)
+        ]
 
         if not old_options or not old_options.get("schemas"):
             return ConnectionService.introspect_schema(db)

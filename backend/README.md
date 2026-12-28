@@ -55,7 +55,7 @@ Or, with [uv](https://docs.astral.sh/uv/), one command replaces steps 1 and 2 (i
 uv sync
 ```
 
-#### Changing dependencies
+### Changing dependencies
 
 `pyproject.toml` and `uv.lock` are the only place dependencies are declared. `requirements.txt` is generated from the lockfile for hosts that install with pip (Render, the Dockerfile). Never edit it by hand; CI fails if it does not match the lockfile.
 
@@ -111,6 +111,17 @@ python manage.py runserver
 API is now at `http://127.0.0.1:8000/api/`. Admin at `http://127.0.0.1:8000/admin/`.
 
 ---
+
+### Databases users can connect
+
+| Database | Connection string starts with | Driver | Read-only protection |
+|---|---|---|---|
+| PostgreSQL | `postgresql://` | psycopg | Session set read-only |
+| MySQL, MariaDB | `mysql://`, `mariadb://` | PyMySQL | Session set read-only |
+| SQL Server | `mssql://` | pymssql | Every transaction is rolled back |
+| SQLite | `sqlite:///` | built in | Opened query-only |
+
+A connection string that names no driver uses the one in the table. Naming a different driver (for example `mssql+pyodbc://`) fails with a message, because that driver is not installed. Every query is also checked as text and refused unless it is a single read statement.
 
 ### Saved connection encryption
 
