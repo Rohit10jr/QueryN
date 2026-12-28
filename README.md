@@ -16,7 +16,7 @@ QueryN has two streaming AI agents:
 
 ## Quick start
 
-You need Python 3.12, Node.js, PostgreSQL 16+ with the `pgvector` extension, a [Groq](https://console.groq.com) API key and a [Google AI Studio](https://aistudio.google.com) key.
+You need Python 3.12, Node.js, PostgreSQL 16+ with the `pgvector` extension, and an API key from one model provider: Groq, OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek or xAI. [Groq](https://console.groq.com) has a free tier. An admin adds the key and picks the models under Settings, Models.
 
 ### Backend
 

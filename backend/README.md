@@ -319,7 +319,7 @@ Frontend devs collaborating on this project don't need to install Python, Postgr
 ### Prerequisites
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Compose plugin on Linux)
-- A Groq API key + a Gemini API key
+- An API key for at least one model provider (see "Chat models")
 
 ### Steps
 
@@ -330,7 +330,7 @@ cd QueryN/backend
 
 # 2. Copy the env template and paste in your API keys
 cp .env.docker.example .env.docker
-# → open .env.docker and fill in GROQ_API_KEY and GEMINI_API_KEY
+# → open .env.docker and fill in the values; a model key can go here (for example GROQ_API_KEY) or be added later under Settings, Models
 
 # 3. Build + start the stack
 docker compose up --build
@@ -393,7 +393,7 @@ The repository root includes a `render.yaml` Blueprint with `rootDir: backend`. 
    CREATE EXTENSION IF NOT EXISTS vector;
    ```
 3. **Create the Web Service**: point it at the repo and set **Root Directory** to `backend`. If using Blueprint, Render reads `render.yaml` and wires the DB and root directory automatically.
-4. **Set env vars** on the web service (see the table above — at minimum: `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS`, `GROQ_API_KEY`, `GEMINI_API_KEY`, optional admin + CORS).
+4. **Set env vars** on the web service (see the table above — at minimum: `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS`, optional admin + CORS; a model key such as `GROQ_API_KEY` can be set here or added later under Settings, Models).
 5. **Build command**:
    ```
    pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput && python manage.py setup_pgmemory && python manage.py create_admin

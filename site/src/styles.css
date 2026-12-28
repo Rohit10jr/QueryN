@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * The same colours, radius and fonts as the app (frontend/src/styles.css), so
+ * the site and the product look like one thing. Keep the two in step.
+ */
+@theme inline {
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--radius-2xl: calc(var(--radius) + 8px);
+	--color-background: var(--background);
+	--color-panel: var(--panel);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-border: var(--border);
+	--color-ring: var(--ring);
+	--color-brand: var(--brand);
+	--font-mono: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+:root {
+	--radius: 0.625rem;
+	--background: oklch(1 0 0);
+	--panel: oklch(0.98 0 0);
+	--foreground: oklch(0 0 0 / 0.85);
+	--card: oklch(1 0 0);
+	--primary: oklch(0.208 0.042 265.755);
+	--primary-foreground: oklch(0.984 0.003 247.858);
+	--muted: oklch(0.94 0 0);
+	--muted-foreground: oklch(0 0 0 / 55%);
+	--border: oklch(0 0 0 / 0.1);
+	--ring: oklch(0 0 0 / 0.2);
+	/* The blue in the middle of the logo. */
+	--brand: oklch(0.55 0.2 262);
+	color-scheme: light;
+}
+
+.dark {
+	--background: oklch(0.145 0.005 270);
+	--panel: oklch(0.21 0.008 270);
+	--foreground: oklch(0.984 0.003 247.858);
+	--card: oklch(0.21 0.008 270);
+	--primary: oklch(0.929 0.013 255.508);
+	--primary-foreground: oklch(0.21 0.008 270);
+	--muted: oklch(0.27 0.012 270);
+	--muted-foreground: oklch(0.7 0.015 270);
+	--border: oklch(1 0 0 / 10%);
+	--ring: oklch(0.42 0.012 270);
+	--brand: oklch(0.72 0.15 255);
+	color-scheme: dark;
+}
+
+html {
+	scroll-behavior: smooth;
+	scroll-padding-top: 5rem;
+}
+
+body {
+	margin: 0;
+	background: var(--background);
+	color: var(--foreground);
+	font-family:
+		-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans',
+		'Droid Sans', 'Helvetica Neue', sans-serif;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+	text-wrap: balance;
+}
+
+:focus-visible {
+	outline: 2px solid var(--brand);
+	outline-offset: 2px;
+	border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+	* {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+
+/* The product demo plays its steps in, one after another, then rests complete. */
+@keyframes step-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+.step {
+	animation: step-in 0.45s ease-out both;
+	animation-delay: calc(var(--i, 0) * 0.55s);
+}
+
+@keyframes bar-grow {
+	from {
+		transform: scaleY(0);
+	}
+}
+
+.bar {
+	transform-origin: bottom;
+	animation: bar-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	animation-delay: calc(var(--i, 0) * 0.55s + var(--n, 0) * 0.07s);
+}
