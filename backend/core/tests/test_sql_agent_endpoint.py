@@ -185,6 +185,45 @@ def test_a_turn_saves_the_chat_its_results_and_its_token_use(
 
 
 @pytest.mark.django_db
+def test_a_query_repeated_in_one_turn_is_saved_and_shown_once(
+    authed_client, connection, monkeypatch
+):
+    def asks(call_id):
+        call = {"name": "run_sql_query", "args": {"query": SQL}, "id": call_id}
+        return ("updates", {"agent": {"messages": [AIMessage(content="", tool_calls=[call])]}})
+
+    def answers(call_id, content):
+        message = ToolMessage(content=content, name="run_sql_query", tool_call_id=call_id)
+        return ("updates", {"tools": {"messages": [message]}})
+
+    events = events_of(
+        ask_with(
+            authed_client,
+            connection,
+            monkeypatch,
+            [
+                asks("1"),
+                answers("1", "Columns: ['name', 'qty']"),
+                asks("2"),
+                answers("2", f"{view_module.REPEATED_QUERY}: this exact query was already sent"),
+            ],
+        )
+    )
+
+    thread_id = events[0]["thread_id"]
+    saved = [r.type for r in Result.objects.filter(thread_id=thread_id)]
+    assert sorted(saved) == ["SQL_QUERY_RUN_RESULT", "SQL_QUERY_STRING"]
+    assert len([e for e in events if e["type"] == "result"]) == 2
+    # The repeat is still visible as a step of the run.
+    assert len([e for e in events if e["type"] == "tool_start"]) == 2
+
+
+def ask_with(client, connection, monkeypatch, events):
+    use(monkeypatch, FakeGraph(events=events))
+    return ask(client, connection)
+
+
+@pytest.mark.django_db
 def test_a_failed_query_is_shown_but_not_saved_as_a_result(authed_client, connection, monkeypatch):
     failed = ToolMessage(
         content="ERROR: DELETE is not allowed.", name="run_sql_query", tool_call_id="1"
