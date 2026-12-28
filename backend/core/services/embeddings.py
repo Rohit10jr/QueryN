@@ -32,6 +32,14 @@ DIMENSION_PARAMS = {
 }
 
 
+# Without these a provider's client waits minutes and retries many times,
+# holding a request while an admin waits for an answer.
+CLIENT_PARAMS = {
+    "openai": {"timeout": 30, "max_retries": 1},
+    "mistralai": {"timeout": 30, "max_retries": 1},
+}
+
+
 class EmbeddingsNotConfigured(Exception):
     """No embedding model is chosen, or it has no API key."""
 
@@ -53,7 +61,7 @@ def providers() -> dict[str, llm.ProviderSpec]:
 
 
 def build(provider: str, model: str, api_key: str, *, pin_dims: bool) -> Embeddings:
-    params = {"api_key": api_key}
+    params = {"api_key": api_key, **CLIENT_PARAMS.get(provider, {})}
     if pin_dims and provider in DIMENSION_PARAMS:
         params[DIMENSION_PARAMS[provider]] = EMBEDDING_DIMS
     return init_embeddings(model, provider=provider, **params)
@@ -87,21 +95,26 @@ def check(provider: str, model: str, api_key: str) -> bool:
         raise EmbeddingCheckError("This provider has no embedding models.")
     attempts = [True, False] if provider in DIMENSION_PARAMS else [False]
     size = None
-    refusal: Exception | None = None
+    refusals: dict[bool, Exception] = {}
     for pin_dims in attempts:
         try:
             size = _size_with(provider, model, api_key, pin_dims=pin_dims)
         except Exception as e:  # a provider library raises its own types
             logger.info("Embedding check failed (%s)", type(e).__name__)
-            refusal = refusal or e
+            refusals[pin_dims] = e
             continue
         if size == EMBEDDING_DIMS:
             return pin_dims
     if size is None:
-        raise _refusal(refusal)
+        raise _refusal(next(iter(refusals.values())))
+    message = f"This model produces vectors of {size} numbers. Memory needs {EMBEDDING_DIMS}, "
+    if True in refusals:
+        # The model may well support the size; asking for it is what failed,
+        # perhaps only for now (a rate limit, a timeout).
+        asked = _refusal(refusals[True])
+        raise EmbeddingCheckError(f"{message}and asking it for that size failed: {asked}")
     raise EmbeddingCheckError(
-        f"This model produces vectors of {size} numbers. Memory needs {EMBEDDING_DIMS}, "
-        "so choose a model that produces that size or can be asked for it."
+        f"{message}so choose a model that produces that size or can be asked for it."
     )
 
 

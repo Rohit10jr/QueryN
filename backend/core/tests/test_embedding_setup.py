@@ -377,6 +377,7 @@ def test_the_embedder_follows_the_admins_choice_without_a_restart(built, memory_
         "provider": "openai",
         "api_key": OWN_KEY,
         "dimensions": EMBEDDING_DIMS,
+        **embeddings.CLIENT_PARAMS["openai"],
     }
     embedder.embed_query("again")
     assert built.call_count == 1  # built once, then reused
@@ -475,3 +476,107 @@ def test_a_new_installation_starts_with_memory_off(monkeypatch):
 
     assert not ModelSettings.objects.exists()
     assert llm.embedding_config() is None
+
+
+# ── Found in review ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("body", [{}, {"provider": None}, {"provider": 0}, {"model": "m"}])
+def test_a_request_without_a_provider_does_not_turn_memory_off(admin_client, built, body):
+    response = admin_client.put(URL, body, format="json")
+
+    assert response.status_code == 400
+    row = ModelSettings.objects.get()
+    assert row.embedding_model == TEST_EMBEDDING_MODEL and row.embedding_api_key
+
+
+def test_a_memory_stored_while_the_model_was_being_checked_blocks_the_change(
+    admin_client, built, user
+):
+    """The check of a new model is slow; a chat turn can store a memory meanwhile."""
+
+    def build(model, *, provider, **params):
+        ltm.create_memory(user.id, "Stored while the admin was waiting")
+        return FakeEmbedder(EMBEDDING_DIMS)
+
+    built.side_effect = build
+
+    response = put(
+        admin_client, provider="openai", model="embed-small", same_key=False, api_key=OWN_KEY
+    )
+
+    assert response.status_code == 409
+    assert llm.embedding_config().model == TEST_EMBEDDING_MODEL
+
+
+def test_when_the_memory_store_cannot_be_read_the_model_is_not_changed(admin_client, built, mocker):
+    mocker.patch("core.services.memory.has_memories", side_effect=RuntimeError("pool timeout"))
+
+    response = put(
+        admin_client, provider="openai", model="embed-small", same_key=False, api_key=OWN_KEY
+    )
+
+    assert response.status_code == 503
+    assert llm.embedding_config().model == TEST_EMBEDDING_MODEL
+    built.assert_not_called()
+    # And the page shows the model as locked rather than free to change.
+    assert embedding_of(admin_client)["locked_to"]
+
+
+def test_before_the_memory_tables_exist_there_are_no_memories(mocker):
+    from psycopg.errors import UndefinedTable
+
+    store = mocker.Mock()
+    store.search.side_effect = UndefinedTable("no table")
+    mocker.patch.object(ltm, "store", store)
+
+    assert ltm.has_memories() is False
+
+
+def test_a_failed_size_request_is_not_reported_as_a_model_of_the_wrong_size(
+    admin_client, built, memory_off
+):
+    """A rate limit on the first try must not read as "this model is 3072 wide"."""
+
+    class Busy(Exception):
+        status_code = 429
+
+    def build(model, *, provider, **params):
+        if "output_dimensionality" in params:
+            raise Busy("slow down")
+        return FakeEmbedder(3072)
+
+    built.side_effect = build
+    ModelProvider.objects.create(provider="google_genai", api_key=PROVIDER_KEY)
+    llm.clear_cache()
+
+    response = put(admin_client, provider="google_genai", model="embed-1", same_key=True)
+
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert "asking it for that size failed" in error and "Busy, 429" in error
+
+
+def test_the_real_clients_are_built_with_the_names_they_understand():
+    """No stand-in here: the installed provider packages build the model, offline."""
+    google = embeddings.build("google_genai", "embed-1", OWN_KEY, pin_dims=True)
+    openai = embeddings.build("openai", "embed-2", OWN_KEY, pin_dims=True)
+    unpinned = embeddings.build("openai", "embed-2", OWN_KEY, pin_dims=False)
+
+    assert google.output_dimensionality == EMBEDDING_DIMS
+    assert google.google_api_key.get_secret_value() == OWN_KEY
+    assert openai.dimensions == EMBEDDING_DIMS and openai.max_retries == 1
+    assert openai.openai_api_key.get_secret_value() == OWN_KEY
+    assert unpinned.dimensions is None
+    assert OWN_KEY not in repr(google) and OWN_KEY not in repr(openai)
+
+
+def test_a_memory_that_cannot_be_embedded_is_reported_not_crashed(authed_client, mocker):
+    store = mocker.Mock()
+    store.put.side_effect = RuntimeError(f"401 Incorrect API key {OWN_KEY}")
+    mocker.patch.object(ltm, "store", store)
+
+    response = authed_client.post("/api/memories/", {"content": "Prefers CTEs"}, format="json")
+
+    assert response.status_code == 502
+    assert OWN_KEY not in response.content.decode()

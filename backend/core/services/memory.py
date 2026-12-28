@@ -25,6 +25,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from langgraph.store.postgres import PostgresStore
+from psycopg.errors import UndefinedTable
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
@@ -75,8 +76,15 @@ def is_enabled() -> bool:
 
 
 def has_memories() -> bool:
-    """Whether anyone has a stored memory."""
-    return bool(store.search(("memories",), limit=1))
+    """Whether anyone has a stored memory. Makes no embedding call.
+
+    Before the memory tables are created there are none. Any other failure is
+    raised: a caller must not take "could not look" for "there are none".
+    """
+    try:
+        return bool(store.search(("memories",), limit=1))
+    except UndefinedTable:
+        return False
 
 
 def setup_memory_store() -> None:

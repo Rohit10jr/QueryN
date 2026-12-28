@@ -29,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth-client';
 import { errorMessage, modelAdminApi } from '@/lib/model-admin';
 import { cn } from '@/lib/utils';
+import { MEMORIES_QUERY_KEY } from '@/queries/use-memories';
 import { MODELS_QUERY_KEY } from '@/queries/use-models-query';
 
 export const MODEL_ADMIN_QUERY_KEY = ['model-admin'] as const;
@@ -73,6 +74,8 @@ function useModelAdmin() {
 		onSuccess: (state) => {
 			queryClient.setQueryData(MODEL_ADMIN_QUERY_KEY, state);
 			queryClient.invalidateQueries({ queryKey: MODELS_QUERY_KEY });
+			// Turning memory on or off changes what the Memory page says.
+			queryClient.invalidateQueries({ queryKey: MEMORIES_QUERY_KEY });
 		},
 	});
 	// True while any change is on its way, not only the latest one, so two

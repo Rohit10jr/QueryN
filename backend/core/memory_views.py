@@ -17,6 +17,17 @@ from core.services import memory as ltm
 logger = logging.getLogger(__name__)
 
 
+def _not_saved(error: Exception) -> Response:
+    """Saving a memory embeds it, and the embedding model can fail (a key that
+    stopped working, a provider that is down). The provider's text is not
+    logged or passed on: it can quote part of a key."""
+    logger.warning("A memory could not be embedded (%s)", type(error).__name__)
+    return Response(
+        {"error": "The memory could not be saved: the embedding model did not answer."},
+        status=status.HTTP_502_BAD_GATEWAY,
+    )
+
+
 class MemoryListCreateView(APIView):
     """GET  /api/memories/  — list the caller's long-term memories.
     POST /api/memories/  — add a user-authored memory.
@@ -36,6 +47,8 @@ class MemoryListCreateView(APIView):
             memory = ltm.create_memory(request.user.id, content, category)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return _not_saved(e)
         return Response({"memory": memory}, status=status.HTTP_201_CREATED)
 
 
@@ -52,6 +65,8 @@ class MemoryDetailView(APIView):
             memory = ltm.update_memory(request.user.id, memory_id, content)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return _not_saved(e)
         if memory is None:
             return Response({"error": "Memory not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response({"memory": memory})

@@ -18,6 +18,7 @@ An API key is never returned: responses carry a short preview of it.
 """
 
 import logging
+import sys
 
 from django.db import IntegrityError, transaction
 from rest_framework import status
@@ -166,12 +167,35 @@ def _embedding_payload(rows: dict) -> dict:
 
 
 def _memories_exist() -> bool:
+    """For display. When it cannot be known, the model is shown as locked."""
     try:
         return memory.has_memories()
     except Exception:
-        # The memory tables may not exist yet on a new installation.
-        logger.info("Could not look for stored memories", exc_info=True)
-        return False
+        logger.warning("Could not look for stored memories (%s)", type(sys.exc_info()[1]).__name__)
+        return True
+
+
+def _locked_out(row, ref: str) -> Response | None:
+    """A refusal if `ref` is not the model the stored memories were made with."""
+    if not row.memory_embedding or row.memory_embedding == ref:
+        return None
+    try:
+        exist = memory.has_memories()
+    except Exception as e:
+        # Not knowing is not "there are none": the change is refused.
+        logger.warning("Could not look for stored memories (%s)", type(e).__name__)
+        return _error(
+            "The memory store could not be read, so the model cannot be changed right now.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    if not exist:
+        return None
+    return _error(
+        "Memories were stored with another embedding model "
+        f"({row.memory_embedding}), and a different model cannot read them. "
+        "Changing the model while memories exist is not supported yet.",
+        status.HTTP_409_CONFLICT,
+    )
 
 
 def _error(message: str, code: int = status.HTTP_400_BAD_REQUEST) -> Response:
@@ -545,9 +569,10 @@ class AdminEmbeddingView(APIView):
         data = _body(request)
         if data is None:
             return _error(NOT_AN_OBJECT)
-        provider = data.get("provider") or ""
+        provider = data.get("provider")
         if not isinstance(provider, str):
-            return _error("provider must be text.")
+            # An empty text turns memory off; a missing provider is a mistake.
+            return _error("provider must be text; send an empty text to turn memory off.")
 
         if not provider:
             with transaction.atomic():
@@ -573,13 +598,9 @@ class AdminEmbeddingView(APIView):
             return _error(NO_EMBEDDING_KEY)
 
         ref = llm.make_ref(provider, model)
-        if row.memory_embedding and row.memory_embedding != ref and _memories_exist():
-            return _error(
-                "Memories were stored with another embedding model "
-                f"({row.memory_embedding}), and a different model cannot read them. "
-                "Changing the model while memories exist is not supported yet.",
-                status.HTTP_409_CONFLICT,
-            )
+        refusal = _locked_out(row, ref)
+        if refusal is not None:
+            return refusal
 
         try:
             # The slow call to the provider, made outside any transaction.
@@ -589,6 +610,11 @@ class AdminEmbeddingView(APIView):
 
         with transaction.atomic():
             row = ModelSettings.objects.select_for_update().get(pk=row.pk)
+            # Looked at again: a memory may have been stored while the
+            # provider was being asked.
+            refusal = _locked_out(row, ref)
+            if refusal is not None:
+                return refusal
             row.embedding_provider = provider
             row.embedding_model = model
             row.embedding_same_key = same_key
