@@ -39,12 +39,13 @@ export function Nav() {
 					>
 						{dark ? <Sun size={18} /> : <Moon size={18} />}
 					</button>
-					<ButtonLink href={GITHUB_URL} variant="outline" className="hidden sm:inline-flex">
-						<GithubIcon /> GitHub
-					</ButtonLink>
-					<ButtonLink href="#run" className="hidden sm:inline-flex">
-						Run it yourself
-					</ButtonLink>
+					{/* Wrapped, because the button's own display would win over "hidden". */}
+					<div className="hidden items-center gap-2 sm:flex">
+						<ButtonLink href={GITHUB_URL} variant="outline">
+							<GithubIcon /> GitHub
+						</ButtonLink>
+						<ButtonLink href="#run">Run it yourself</ButtonLink>
+					</div>
 					<button
 						type="button"
 						onClick={() => setOpen((was) => !was)}

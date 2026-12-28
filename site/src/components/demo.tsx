@@ -52,17 +52,17 @@ function Composer({ placeholder, chips }: { placeholder: string; chips: { icon: 
 		<div className="border-t border-border bg-card p-3" aria-hidden="true">
 			<div className="rounded-2xl border border-border bg-panel p-3">
 				<p className="px-1 text-sm text-muted-foreground">{placeholder}</p>
-				<div className="mt-3 flex items-center gap-2">
+				<div className="mt-3 flex items-center gap-2 overflow-hidden">
 					{chips.map((chip) => (
 						<span
 							key={chip.label}
-							className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium"
+							className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium whitespace-nowrap"
 						>
 							{chip.icon}
 							{chip.label}
 						</span>
 					))}
-					<span className="ml-auto inline-flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+					<span className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
 						<ArrowUp size={14} />
 					</span>
 				</div>

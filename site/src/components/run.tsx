@@ -70,7 +70,7 @@ export function RunIt() {
 				lead="There is no hosted QueryN. You run it, so your database and your keys stay with you."
 			>
 				<div className="grid gap-10 lg:grid-cols-[1fr_1.6fr]">
-					<div>
+					<div className="min-w-0">
 						<h3 className="font-medium">You need</h3>
 						<ul className="mt-4 space-y-2.5">
 							{NEEDS.map((need) => (
@@ -100,7 +100,7 @@ export function RunIt() {
 							.
 						</p>
 					</div>
-					<div className="space-y-4">
+					<div className="min-w-0 space-y-4">
 						{PARTS.map((part) => (
 							<Commands key={part.title} {...part} />
 						))}
