@@ -2,7 +2,7 @@
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, Any, Optional
 from uuid import uuid4
 
@@ -78,6 +78,32 @@ class UserContext:
     # Rows of the most recent successful query, kept by run_sql_query and used
     # by generate_chart to fill the Chart.js JSON.
     last_chart_data: Optional[dict] = None
+    # Queries already sent in this turn, by `_query_key`, with what each
+    # returned. A model can get stuck sending the same query again and again;
+    # a repeat is answered from here instead of being run.
+    queries_run: dict = field(default_factory=dict)
+
+
+# ── Limits on one question ─────────────────────────────────────────
+
+# How many times the model may ask for tools while answering one question.
+# A normal answer takes three to five rounds (tables, schema, query, chart).
+# Past this the model is asked to answer with what it has.
+MAX_TOOL_ROUNDS = 12
+
+# A backstop under MAX_TOOL_ROUNDS: the graph library's own limit on steps.
+# Its default is 10000, which is no limit in practice. Each round is two steps
+# (model, tools), plus the two steps before the first round.
+GRAPH_STEP_LIMIT = MAX_TOOL_ROUNDS * 2 + 10
+
+# Starts the reply to a query that was already sent in this turn. The view
+# reads it to keep a repeat from being saved as a second result.
+REPEATED_QUERY = "ALREADY RAN"
+
+
+def _query_key(sql: str) -> str:
+    """Two queries that differ only in spacing, case or a final semicolon are the same."""
+    return " ".join((sql or "").split()).rstrip("; ").lower()
 
 
 # ── Tools ──────────────────────────────────────────────────────────
@@ -122,13 +148,33 @@ def run_sql_query(
     If the query is for charting, set for_chart=True and specify chart_type
     (bar, line, doughnut, scatter). Chart queries MUST return exactly 2 columns.
     NEVER run this without calling get_table_schema first!"""
-    db = runtime.context.db
-    secure_data = runtime.context.secure_data
-
     try:
         validate_read_only(query)
     except ValueError as e:
         return f"ERROR: {e}"
+
+    earlier = runtime.context.queries_run.get(_query_key(query))
+    if earlier is not None:
+        # The rows are put back for a chart: the model may be repeating the
+        # query only to ask for one.
+        if earlier["chart_data"] is not None:
+            runtime.context.last_chart_data = {**earlier["chart_data"], "chart_type": chart_type}
+        return (
+            f"{REPEATED_QUERY}: this exact query was already sent in this turn and was not "
+            f"run again. It returned:\n{earlier['reply']}\n"
+            "Do not send it again. Answer the user from this result, or send a different query."
+        )
+
+    reply = _run_and_describe(query, runtime, for_chart, chart_type)
+    chart_data = None if reply.startswith("ERROR") else runtime.context.last_chart_data
+    runtime.context.queries_run[_query_key(query)] = {"reply": reply, "chart_data": chart_data}
+    return reply
+
+
+def _run_and_describe(query: str, runtime, for_chart: bool, chart_type: Optional[str]) -> str:
+    """Run a checked query and say what came back, in the words the model reads."""
+    db = runtime.context.db
+    secure_data = runtime.context.secure_data
 
     try:
         ct = ChartType[chart_type] if chart_type else None
@@ -370,6 +416,18 @@ def _llm_with_tools(model_ref: str):
     )
 
 
+def _llm_without_tools(model_ref: str):
+    """The same model with no tools offered, for the answer after the step limit."""
+    return llm.chat_model(
+        model_ref,
+        variant="sql-agent-final",
+        temperature=0.1,
+        max_tokens=2500,
+        timeout=60,
+        max_retries=3,
+    )
+
+
 def call_model(state: SQLAgentState, runtime: Runtime[UserContext]) -> dict:
     messages = state["messages"]
 
@@ -383,7 +441,12 @@ def call_model(state: SQLAgentState, runtime: Runtime[UserContext]) -> dict:
 
     connection = runtime.context.connection
     dialect = connection.dialect or connection.type
-    llm_with_tools = _llm_with_tools(runtime.context.model)
+    out_of_rounds = _tool_rounds_this_turn(messages) >= MAX_TOOL_ROUNDS
+    model = (
+        _llm_without_tools(runtime.context.model)
+        if out_of_rounds
+        else _llm_with_tools(runtime.context.model)
+    )
 
     # Build a fresh system prompt every call: base + rolling summary + recalled
     # long-term memories. Never persisted in `messages` — rebuilt from state
@@ -394,9 +457,32 @@ def call_model(state: SQLAgentState, runtime: Runtime[UserContext]) -> dict:
     if state.get("recalled"):
         system_prompt += f"\n\n## What you remember about this user\n{state['recalled']}"
 
+    if out_of_rounds:
+        system_prompt += (
+            "\n\n## Step limit reached\n"
+            "You have used every step allowed for one question. You cannot call a tool now. "
+            "Answer the user from the results above. If they do not answer the question, "
+            "say plainly what you found and what is still missing."
+        )
+
     conversation = [m for m in messages if not isinstance(m, SystemMessage)]
-    response = llm_with_tools.invoke([SystemMessage(content=system_prompt), *conversation])
+    response = model.invoke([SystemMessage(content=system_prompt), *conversation])
+    if out_of_rounds and getattr(response, "tool_calls", None):
+        # No tool was offered, yet a model can still write a call. Kept as
+        # text only, so the turn ends here.
+        response = AIMessage(content=llm.text_of(response), id=response.id)
     return {"messages": [response]}
+
+
+def _tool_rounds_this_turn(messages: list[BaseMessage]) -> int:
+    """How many times the model has asked for tools since the user's last message."""
+    rounds = 0
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            break
+        if getattr(message, "tool_calls", None):
+            rounds += 1
+    return rounds
 
 
 def should_continue(state: SQLAgentState) -> str:
@@ -608,7 +694,7 @@ class SqlAgent(APIView):
             )
 
         thread_id = str(thread_id)
-        config = {"configurable": {"thread_id": thread_id}}
+        config = {"configurable": {"thread_id": thread_id}, "recursion_limit": GRAPH_STEP_LIMIT}
 
         try:
             db = ConnectionService.get_sql_database(connection)
@@ -653,6 +739,7 @@ class SqlAgent(APIView):
                 False  # any AIMessage content this turn? gates ChatSession cleanup on failure
             )
             was_cancelled = False
+            queries_seen: set[str] = set()
 
             try:
                 if new_thread:
@@ -751,7 +838,11 @@ class SqlAgent(APIView):
 
                                         if tc_name == "run_sql_query":
                                             sql = tc_args.get("query", "")
-                                            if sql:
+                                            # A query repeated in this turn is not run again,
+                                            # so it is not saved or shown a second time.
+                                            repeated = _query_key(sql) in queries_seen
+                                            queries_seen.add(_query_key(sql))
+                                            if sql and not repeated:
                                                 rec = Result.objects.create(
                                                     thread_id=thread_id,
                                                     type=Result.ResultType.SQL_QUERY_STRING,
@@ -800,7 +891,9 @@ class SqlAgent(APIView):
                                         }
                                     )
 
-                                    if name == "run_sql_query" and not content.startswith("ERROR"):
+                                    if name == "run_sql_query" and not content.startswith(
+                                        ("ERROR", REPEATED_QUERY)
+                                    ):
                                         rec = Result.objects.create(
                                             thread_id=thread_id,
                                             type=Result.ResultType.SQL_QUERY_RUN_RESULT,
