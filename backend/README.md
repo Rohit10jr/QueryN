@@ -189,7 +189,8 @@ backend/
 │   ├── schema_agent_hybrid.py # Schema agent: streaming view (graph in services/)
 │   ├── run_views.py           # POST /runs/<run_id>/cancel/ — stop button endpoint
 │   ├── errors.py              # classify_error() — exception → structured SSE error
-│   ├── views.py               # Auth, chat history, search, profile, etc.
+│   ├── auth_views.py          # Tokens, signup, email verification, profile, passwords
+│   ├── chat_views.py          # Chat list, history, delete, usage, search
 │   ├── connection_views.py    # User DB connection CRUD
 │   ├── memory_views.py        # LTM CRUD
 │   ├── sql_views.py           # Result / chart / export endpoints

@@ -44,7 +44,7 @@ Server-sent events, in the order a client sees them:
                     retry_after_seconds, run_id (see `core/errors.py`)
 
 Other code imports `schema_agent` and `pg_checkpointer` from here to read and
-delete schema conversations (`core/views.py`, `core/schema_views.py`, the
+delete schema conversations (`core/chat_views.py`, `core/schema_views.py`, the
 `reindex_search` command). That works for either design because both store
 conversations in the same checkpoint tables, keyed by project slug.
 """
