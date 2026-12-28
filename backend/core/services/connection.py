@@ -148,6 +148,8 @@ def with_installed_driver(dsn: str) -> str:
 # The statement runs once on every new connection. SQL Server has no such
 # session switch, so there every transaction is rolled back instead of
 # committed: nothing a query changes is ever kept.
+# Snowflake has neither: there the protection is the text check and the
+# role the user connects with.
 READ_ONLY_SESSION_SQL = {
     "sqlite": "PRAGMA query_only = ON",
     "postgresql": "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY",

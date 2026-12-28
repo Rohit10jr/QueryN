@@ -120,8 +120,9 @@ API is now at `http://127.0.0.1:8000/api/`. Admin at `http://127.0.0.1:8000/admi
 | MySQL, MariaDB | `mysql://`, `mariadb://` | PyMySQL | Session set read-only |
 | SQL Server | `mssql://` | pymssql | Every transaction is rolled back |
 | SQLite | `sqlite:///` | built in | Opened query-only |
+| Snowflake | `snowflake://` | snowflake-sqlalchemy | Text check only |
 
-A connection string that names no driver uses the one in the table. Naming a different driver (for example `mssql+pyodbc://`) fails with a message, because that driver is not installed. Every query is also checked as text and refused unless it is a single read statement.
+A connection string that names no driver uses the one in the table. Naming a different driver (for example `mssql+pyodbc://`) fails with a message, because that driver is not installed. A Snowflake string has the form `snowflake://USER@ACCOUNT/DATABASE/SCHEMA?warehouse=WAREHOUSE`, with the password after the user name; connect with a role that can only read. Every query is also checked as text and refused unless it is a single read statement.
 
 ### Saved connection encryption
 
