@@ -147,3 +147,26 @@ def test_a_missing_model_setup_is_reported_with_its_own_message():
     assert info.code == "MODEL_NOT_SET_UP"
     assert "No model is set up" in info.message
     assert info.http_status == 503
+
+
+def test_a_provider_error_hidden_behind_another_error_is_still_classified():
+    """A library that fails while handling the provider's error must not hide it."""
+    try:
+        try:
+            raise provider_error("google.genai.errors", "ServerError", status=503, attr="code")
+        except Exception:
+            raise TypeError("'Response' object is not subscriptable")
+    except TypeError as hidden:
+        info = classify_error(hidden)
+
+    assert (info.code, info.retryable) == ("PROVIDER_DOWN", True)
+
+
+def test_an_unrelated_chained_error_stays_internal():
+    try:
+        try:
+            raise KeyError("x")
+        except KeyError:
+            raise TypeError("y")
+    except TypeError as error:
+        assert classify_error(error).code == "INTERNAL"

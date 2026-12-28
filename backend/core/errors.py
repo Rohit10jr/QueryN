@@ -188,6 +188,19 @@ def classify_error(e: BaseException) -> ErrorInfo:
     except ImportError:
         pass
 
+    # ── An error raised while handling a provider's error ─────────────
+    # Some provider libraries fail inside their own error handling, which
+    # hides the provider's error behind an unrelated one. The cause is what
+    # the user should be told about.
+    cause = e.__cause__ or e.__context__
+    for _ in range(5):
+        if cause is None:
+            break
+        provider_error = _classify_provider_error(cause)
+        if provider_error is not None:
+            return provider_error
+        cause = cause.__cause__ or cause.__context__
+
     # ── Fallback ──────────────────────────────────────────────────────
     return ErrorInfo(
         code="INTERNAL",

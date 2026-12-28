@@ -228,3 +228,33 @@ def test_a_request_without_a_question_is_rejected(authed_client, monkeypatch):
 
     assert response.status_code == 400
     assert not run_registry._RUNS
+
+
+@pytest.mark.django_db
+def test_a_reply_streamed_as_content_blocks_reaches_the_client_as_text(authed_client, monkeypatch):
+    """Some providers stream a list of blocks instead of a string."""
+    blocks = [
+        (
+            "messages",
+            (
+                AIMessageChunk(content=[{"type": "text", "text": "Here is "}]),
+                {"langgraph_node": "respond"},
+            ),
+        ),
+        (
+            "messages",
+            (
+                AIMessageChunk(content=[{"type": "text", "text": "your schema.", "index": 0}]),
+                {"langgraph_node": "respond"},
+            ),
+        ),
+    ]
+    state = {"messages": [AIMessage(content=[{"type": "text", "text": "Here is your schema."}])]}
+    use(monkeypatch, FakeGraph(events=blocks, state=state))
+
+    events = events_of(ask(authed_client))
+
+    tokens = [e["text"] for e in events if e["type"] == "token"]
+    assert tokens == ["Here is ", "your schema."]
+    done = next(e for e in events if e["type"] == "done")
+    assert done["text"] == "Here is your schema."

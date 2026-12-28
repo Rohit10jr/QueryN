@@ -438,3 +438,32 @@ def test_the_upgrade_step_leaves_an_existing_setup_alone(monkeypatch, user):
 
     assert ModelProvider.objects.get().api_key == "test-key"  # pragma: allowlist secret
     assert llm.default_chat_ref() == TEST_DEFAULT_MODEL
+
+
+# ── Reading a reply ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("content", "text"),
+    [
+        ("plain", "plain"),
+        ("", ""),
+        (None, ""),
+        ([{"type": "text", "text": "ok", "extras": {"signature": "x"}}], "ok"),
+        (
+            [
+                {"type": "text", "text": "Here "},
+                {"type": "tool_use", "id": "t1", "name": "run", "input": {}},
+                {"type": "reasoning", "reasoning": "thinking"},
+                "you go",
+            ],
+            "Here you go",
+        ),
+    ],
+)
+def test_the_text_of_a_reply_is_read_from_any_provider_shape(content, text):
+    from langchain_core.messages import AIMessage
+
+    assert llm.text_of(content) == text
+    if content is not None:
+        assert llm.text_of(AIMessage(content=content)) == text

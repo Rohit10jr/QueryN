@@ -439,7 +439,7 @@ def _safe_cut_index(messages: list[BaseMessage], min_recent: int) -> int:
 
 def _render_messages(messages: list[BaseMessage]) -> str:
     return "\n".join(
-        f"{m.__class__.__name__.replace('Message', '')}: {m.content}" for m in messages
+        f"{m.__class__.__name__.replace('Message', '')}: {llm.text_of(m)}" for m in messages
     )
 
 
@@ -462,7 +462,7 @@ def summarize_conversation(state: SQLAgentState) -> dict:
         f"NEW MESSAGES:\n{_render_messages(older)}"
     )
     try:
-        new_summary = str(_summarizer_llm().invoke(prompt).content)
+        new_summary = llm.text_of(_summarizer_llm().invoke(prompt))
     except Exception:
         logger.exception("SQL agent summarization failed")
         return {}
@@ -845,13 +845,14 @@ class SqlAgent(APIView):
                 final_messages = final_state.values.get("messages", []) if final_state else []
                 last = final_messages[-1] if final_messages else None
 
-                if isinstance(last, AIMessage) and last.content:
+                final_text = llm.text_of(last) if isinstance(last, AIMessage) else ""
+                if final_text:
                     produced_response = True
-                    yield _sse({"type": "done", "text": last.content})
+                    yield _sse({"type": "done", "text": final_text})
 
                 # Only title-generate on success — failed runs get cleaned up below.
                 if new_thread and produced_response:
-                    title_input = f"User: {query}\nAssistant: {last.content}"
+                    title_input = f"User: {query}\nAssistant: {final_text}"
                     title = generate_chat_title(title_input)
                     chat.title = title
                     chat.save(update_fields=["title"])
@@ -874,7 +875,7 @@ class SqlAgent(APIView):
                         ltm.extract_and_store(
                             request.user.id,
                             query,
-                            str(last.content),
+                            final_text,
                         )
                     except Exception:
                         logger.exception("Memory extraction failed for thread %s", thread_id)

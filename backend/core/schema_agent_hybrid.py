@@ -203,9 +203,9 @@ class SchemaAgentHybrid(APIView):
                         token, metadata = data
                         if metadata.get("langgraph_node") != "respond":
                             continue
-                        content = getattr(token, "content", None)
-                        if content:
-                            text = str(content)
+                        # Some providers stream a list of blocks, not a string.
+                        text = llm.text_of(token)
+                        if text:
                             final_text += text
                             yield _sse(
                                 {
@@ -274,7 +274,7 @@ class SchemaAgentHybrid(APIView):
                 final_messages = values.get("messages", [])
                 last = final_messages[-1] if final_messages else None
                 if not final_text and isinstance(last, AIMessage):
-                    final_text = str(last.content or "")
+                    final_text = llm.text_of(last)
 
                 if final_text:
                     produced_response = True

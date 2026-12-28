@@ -205,7 +205,7 @@ def _render_messages(messages: list[AnyMessage]) -> str:
     lines = []
     for message in messages:
         role = message.__class__.__name__.replace("Message", "")
-        content = str(getattr(message, "content", "") or "")
+        content = llm.text_of(message)
         if len(content) > 4000:
             content = content[:4000] + "... [truncated]"
         lines.append(f"{role}: {content}")
@@ -231,7 +231,7 @@ def summarize_conversation(state: SchemaState) -> dict:
         f"NEW MESSAGES:\n{_render_messages(older)}"
     )
     try:
-        new_summary = str(_summarizer_llm().invoke(prompt).content)
+        new_summary = llm.text_of(_summarizer_llm().invoke(prompt))
     except Exception:
         logger.exception("Hybrid schema agent summarization failed")
         return {}
