@@ -1,6 +1,7 @@
 import { Footer } from './components/footer';
 import { Hero } from './components/hero';
 import { Nav } from './components/nav';
+import { Agents, Closing, Features, HowItWorks } from './components/sections';
 
 export function App() {
 	return (
@@ -14,6 +15,10 @@ export function App() {
 			<Nav />
 			<main id="main" className="flex-1">
 				<Hero />
+				<Agents />
+				<HowItWorks />
+				<Features />
+				<Closing />
 			</main>
 			<Footer />
 		</div>
