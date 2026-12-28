@@ -253,6 +253,32 @@ def background_ref(job: str) -> str:
     return default
 
 
+# ── Reading a reply ─────────────────────────────────────────────────
+
+
+def text_of(message_or_content) -> str:
+    """The plain text of a model's reply.
+
+    Some providers return the reply as a string, others as a list of blocks
+    (text next to tool calls or reasoning). Only the text blocks are kept.
+    Accepts a message or its `content`.
+    """
+    content = getattr(message_or_content, "content", message_or_content)
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type", "text") == "text":
+                parts.append(str(block.get("text") or ""))
+        return "".join(parts)
+    return str(content)
+
+
 # ── Building models ─────────────────────────────────────────────────
 
 

@@ -480,7 +480,7 @@ Response style (important):
 def _latest_user_text(messages: list[AnyMessage]) -> str:
     for message in reversed(messages):
         if isinstance(message, HumanMessage):
-            return str(message.content or "")
+            return llm.text_of(message)
     return ""
 
 
@@ -498,7 +498,7 @@ def _render_messages(messages: list[AnyMessage]) -> str:
     lines = []
     for message in messages:
         role = message.__class__.__name__.replace("Message", "")
-        content = str(getattr(message, "content", "") or "")
+        content = llm.text_of(message)
         if len(content) > 4000:
             content = content[:4000] + "... [truncated]"
         lines.append(f"{role}: {content}")
@@ -524,7 +524,7 @@ def summarize_conversation(state: SchemaGraphState) -> dict:
         f"NEW MESSAGES:\n{_render_messages(older)}"
     )
     try:
-        new_summary = str(_summarizer_llm().invoke(prompt).content)
+        new_summary = llm.text_of(_summarizer_llm().invoke(prompt))
     except Exception:
         logger.exception("Schema agent summarization failed")
         return {}

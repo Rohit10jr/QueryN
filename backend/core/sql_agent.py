@@ -344,7 +344,7 @@ def _guardrail_refusal(messages: list[BaseMessage]) -> Optional[str]:
     )
     if not latest_user:
         return None
-    text = str(latest_user.content or "")
+    text = llm.text_of(latest_user)
     for category, regex, refusal in GUARDRAILS:
         match = regex.search(text)
         if match:
@@ -423,7 +423,7 @@ def _summarizer_llm():
 def _latest_user_text(messages: list[BaseMessage]) -> str:
     for message in reversed(messages):
         if isinstance(message, HumanMessage):
-            return str(message.content or "")
+            return llm.text_of(message)
     return ""
 
 
@@ -439,7 +439,7 @@ def _safe_cut_index(messages: list[BaseMessage], min_recent: int) -> int:
 
 def _render_messages(messages: list[BaseMessage]) -> str:
     return "\n".join(
-        f"{m.__class__.__name__.replace('Message', '')}: {m.content}" for m in messages
+        f"{m.__class__.__name__.replace('Message', '')}: {llm.text_of(m)}" for m in messages
     )
 
 
@@ -462,7 +462,7 @@ def summarize_conversation(state: SQLAgentState) -> dict:
         f"NEW MESSAGES:\n{_render_messages(older)}"
     )
     try:
-        new_summary = str(_summarizer_llm().invoke(prompt).content)
+        new_summary = llm.text_of(_summarizer_llm().invoke(prompt))
     except Exception:
         logger.exception("SQL agent summarization failed")
         return {}
@@ -532,21 +532,25 @@ def _extract_token_content(token: Any) -> tuple[str, str]:
       { type: 'text',      text: '...'      }  → kind='text'
     """
     if hasattr(token, "content_blocks") and token.content_blocks:
-        block = token.content_blocks[0]
-        if isinstance(block, dict):
-            block_type = str(block.get("type") or "text")
-            text = block.get("reasoning") if block_type == "reasoning" else block.get("text", "")
-        else:
-            block_type = str(getattr(block, "type", "") or "text")
-            if block_type == "reasoning":
-                text = getattr(block, "reasoning", "")
-            else:
-                text = getattr(block, "text", "")
-        return ("reasoning" if block_type == "reasoning" else "text"), str(text or "")
 
-    if hasattr(token, "content"):
-        return "text", str(token.content or "")
-    return "text", ""
+        def read(block, key, default=""):
+            if isinstance(block, dict):
+                return block.get(key, default)
+            return getattr(block, key, default)
+
+        # A chunk is of one kind, the first block's. A chunk may carry several
+        # blocks of that kind; all of their text belongs to the reply.
+        kind = "reasoning" if read(token.content_blocks[0], "type") == "reasoning" else "text"
+        parts = []
+        for block in token.content_blocks:
+            block_type = str(read(block, "type") or "text")
+            if kind == "reasoning" and block_type == "reasoning":
+                parts.append(str(read(block, "reasoning") or ""))
+            elif kind == "text" and block_type == "text":
+                parts.append(str(read(block, "text") or ""))
+        return kind, "".join(parts)
+
+    return "text", llm.text_of(token)
 
 
 # ── View ───────────────────────────────────────────────────────────
@@ -845,13 +849,14 @@ class SqlAgent(APIView):
                 final_messages = final_state.values.get("messages", []) if final_state else []
                 last = final_messages[-1] if final_messages else None
 
-                if isinstance(last, AIMessage) and last.content:
+                final_text = llm.text_of(last) if isinstance(last, AIMessage) else ""
+                if final_text:
                     produced_response = True
-                    yield _sse({"type": "done", "text": last.content})
+                    yield _sse({"type": "done", "text": final_text})
 
                 # Only title-generate on success — failed runs get cleaned up below.
                 if new_thread and produced_response:
-                    title_input = f"User: {query}\nAssistant: {last.content}"
+                    title_input = f"User: {query}\nAssistant: {final_text}"
                     title = generate_chat_title(title_input)
                     chat.title = title
                     chat.save(update_fields=["title"])
@@ -874,7 +879,7 @@ class SqlAgent(APIView):
                         ltm.extract_and_store(
                             request.user.id,
                             query,
-                            str(last.content),
+                            final_text,
                         )
                     except Exception:
                         logger.exception("Memory extraction failed for thread %s", thread_id)

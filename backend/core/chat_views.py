@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import ChatSession, ConversationMessage, SchemaProject
+from .services import llm
 
 
 def _chat_checkpointer():
@@ -174,7 +175,7 @@ def get_clean_chat_history(raw_messages, reverse=True):
             formatted_history.append(
                 {
                     "role": "user" if role_type == "human" else "assistant",
-                    "content": msg_dict.get("content", ""),
+                    "content": llm.text_of(msg_dict.get("content", "")),
                     "id": msg_dict.get("id"),
                     "created_at": msg_dict.get("response_metadata", {}).get(
                         "created_at"

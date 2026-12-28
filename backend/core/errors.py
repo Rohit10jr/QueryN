@@ -188,6 +188,19 @@ def classify_error(e: BaseException) -> ErrorInfo:
     except ImportError:
         pass
 
+    # ── An error raised while handling a provider's error ─────────────
+    # Some provider libraries fail inside their own error handling, which
+    # hides the provider's error behind an unrelated one. The cause is what
+    # the user should be told about.
+    cause = _cause_of(e)
+    for _ in range(5):
+        if cause is None:
+            break
+        provider_error = _classify_provider_error(cause)
+        if provider_error is not None:
+            return provider_error
+        cause = _cause_of(cause)
+
     # ── Fallback ──────────────────────────────────────────────────────
     return ErrorInfo(
         code="INTERNAL",
@@ -224,6 +237,13 @@ _PROVIDER_MODULES = {
     "langchain_mistralai",
     "xai_sdk",
 }
+
+
+def _cause_of(e: BaseException) -> BaseException | None:
+    """What an error was raised from. `raise ... from None` hides it on purpose."""
+    if e.__cause__ is not None:
+        return e.__cause__
+    return None if e.__suppress_context__ else e.__context__
 
 
 def _classify_provider_error(e: BaseException) -> ErrorInfo | None:

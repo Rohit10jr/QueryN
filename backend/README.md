@@ -120,6 +120,7 @@ No chat model is named in the code. Which providers and models an installation u
 - **API key:** the key saved for the provider, or else its environment variable (`GROQ_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`).
 - **Model reference:** `<provider>:<model id>`. `GET /api/models/` lists the enabled ones and the default; the agent routes accept a reference as `model`.
 - **Defaults:** a default chat model, and a background model for titles, summaries and memory (one for all, or one per job). With no background model chosen, those jobs use the chat model.
+- **Setting it up:** the admin (the staff user created at deployment) uses the routes under `/api/admin/models/`: add a provider with its API key, enable models, and set the defaults. Adding a provider asks it for its models with the key, which also proves the key works; a rejected key is not saved. Where a provider reports a model's context window and output limit, they are stored and shown. A model the provider does not list can be added by its id. A key is never returned by the API, only a short preview.
 - **Nothing set up:** the agent routes answer 503 with a message, and `GET /api/models/` returns an empty list.
 - **Upgrading:** an installation that already has users and `GROQ_API_KEY` set keeps the two Groq models it was using; the migration records them.
 

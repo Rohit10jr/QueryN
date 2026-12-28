@@ -40,6 +40,8 @@ Conventions:
 from typing import Any
 from uuid import uuid4
 
+from core.services.llm import text_of
+
 
 def _msg_attr(message: Any, attr: str, default: Any = None) -> Any:
     """Tolerant getter — works with both LangChain message objects and dicts."""
@@ -70,7 +72,7 @@ def _user_message(raw: Any) -> dict:
     return {
         "id": str(_msg_attr(raw, "id") or uuid4().hex),
         "role": "user",
-        "parts": [{"type": "text", "text": str(_msg_attr(raw, "content", "") or "")}],
+        "parts": [{"type": "text", "text": text_of(_msg_attr(raw, "content", ""))}],
         "usage": None,
         "created_at": None,
     }
@@ -110,8 +112,9 @@ def _ai_parts(raw: Any) -> list[dict]:
         )
 
     # Final text content (if non-empty)
-    content = _msg_attr(raw, "content", "") or ""
-    if content and isinstance(content, str) and content.strip():
+    # A provider may store the reply as a list of blocks rather than a string.
+    content = text_of(_msg_attr(raw, "content", ""))
+    if content.strip():
         parts.append({"type": "text", "text": content})
 
     return parts
@@ -122,7 +125,7 @@ def _tool_result_part(raw: Any) -> dict:
         "type": "tool-result",
         "tool_call_id": str(_msg_attr(raw, "tool_call_id", "") or ""),
         "tool_name": str(_msg_attr(raw, "name", "") or ""),
-        "content": str(_msg_attr(raw, "content", "") or ""),
+        "content": text_of(_msg_attr(raw, "content", "")),
     }
 
 
