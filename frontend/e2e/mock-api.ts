@@ -63,6 +63,9 @@ export async function mockApi(page: Page): Promise<string[]> {
 		if (key === 'GET /memories/') {
 			return json(route, fixtures.memories);
 		}
+		if (key === 'GET /models/') {
+			return json(route, fixtures.models);
+		}
 		if (key === 'GET /usage/') {
 			return json(route, fixtures.usage);
 		}

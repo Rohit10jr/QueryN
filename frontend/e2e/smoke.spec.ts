@@ -85,13 +85,63 @@ test.describe('signed in', () => {
 
 		expect((await sent).postDataJSON()).toMatchObject({
 			connection_id: ids.connectionId,
-			model: 'openai/gpt-oss-120b',
+			model: 'groq:test-model-large',
 		});
 		await expect(page).toHaveURL(`/${ids.threadId}`);
 		await expect(page.getByText('run_sql_query').first()).toBeVisible();
 		await expect(page.getByText(/6,131/).last()).toBeVisible();
 		await evidence(page, 'chat-answer--user');
 		expect(unhandled).toEqual([]);
+	});
+
+	test('the model picker lists the models the server offers and sends the chosen one', async ({ page }) => {
+		const unhandled = await mockApi(page);
+		await page.goto('/');
+
+		const picker = page.getByRole('button', { name: 'Model' });
+		await expect(picker).toHaveText(/test-model-large/);
+		await picker.click();
+		await expect(page.getByText('Groq · 131K context · default')).toBeVisible();
+		await evidence(page, 'model-picker--user');
+		await page.getByRole('menuitem', { name: /test-model-small/ }).click();
+		await expect(picker).toHaveText(/test-model-small/);
+
+		await page.getByText('Select database').click();
+		await page.getByText('Netflix (sample)').first().click();
+		await page.locator('textarea').first().fill('How many titles?');
+		const sent = page.waitForRequest((r) => r.url().endsWith('/api/sql-agent/'));
+		await page.keyboard.press('Enter');
+
+		expect((await sent).postDataJSON()).toMatchObject({ model: 'groq:test-model-small' });
+		expect(unhandled).toEqual([]);
+	});
+
+	test('a saved model that is no longer offered falls back to the default', async ({ page }) => {
+		await mockApi(page);
+		await page.addInitScript(() => localStorage.setItem('chat.model', 'a-model-that-was-removed'));
+		await page.goto('/');
+
+		await expect(page.getByRole('button', { name: 'Model' })).toHaveText(/test-model-large/);
+	});
+
+	test('with no model set up the composer says so and cannot send', async ({ page }) => {
+		await mockApi(page);
+		await page.route('**/api/models/', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ models: [], default: null }),
+			}),
+		);
+		await page.goto('/');
+
+		await expect(page.getByText('No model is set up yet.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Model' })).toBeDisabled();
+		await page.getByText('Select database').click();
+		await page.getByText('Netflix (sample)').first().click();
+		await page.locator('textarea').first().fill('How many titles?');
+		await expect(page.getByTitle('Send')).toBeDisabled();
+		await evidence(page, 'model-none-set-up--user');
 	});
 
 	const askSqlAgent = async (page: Page) => {

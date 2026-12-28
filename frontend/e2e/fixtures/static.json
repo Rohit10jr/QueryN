@@ -53,6 +53,29 @@
  "memories": {
   "memories": []
  },
+ "models": {
+  "models": [
+   {
+    "id": "groq:test-model-large",
+    "model": "test-model-large",
+    "name": "test-model-large",
+    "provider": "groq",
+    "provider_label": "Groq",
+    "context_window": 131072,
+    "max_output_tokens": 8192
+   },
+   {
+    "id": "groq:test-model-small",
+    "model": "test-model-small",
+    "name": "test-model-small",
+    "provider": "groq",
+    "provider_label": "Groq",
+    "context_window": null,
+    "max_output_tokens": null
+   }
+  ],
+  "default": "groq:test-model-large"
+ },
  "usage": {
   "granularity": "day",
   "buckets": [
