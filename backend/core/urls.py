@@ -81,6 +81,27 @@ urlpatterns = [
     # Token usage
     path("usage/", chat_views.UsageView.as_view(), name="usage"),
     path("models/", model_views.ModelListView.as_view(), name="models"),
+    path("admin/models/", model_views.AdminModelsView.as_view(), name="admin_models"),
+    path(
+        "admin/models/providers/",
+        model_views.AdminProviderListView.as_view(),
+        name="admin_model_providers",
+    ),
+    path(
+        "admin/models/providers/<str:provider>/",
+        model_views.AdminProviderDetailView.as_view(),
+        name="admin_model_provider",
+    ),
+    path(
+        "admin/models/providers/<str:provider>/refresh/",
+        model_views.AdminProviderRefreshView.as_view(),
+        name="admin_model_provider_refresh",
+    ),
+    path(
+        "admin/models/settings/",
+        model_views.AdminModelSettingsView.as_view(),
+        name="admin_model_settings",
+    ),
     # Chat search (full-text across SQL chats + schema projects)
     path("search/", chat_views.ChatSearchView.as_view(), name="chat_search"),
     # Long-term memory (user-facing CRUD over what the agents remember)
