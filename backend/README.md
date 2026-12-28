@@ -378,7 +378,7 @@ The repository root includes a `render.yaml` Blueprint with `rootDir: backend`. 
    gunicorn agent.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --graceful-timeout 120
    ```
 
-> **Note:** `--workers 1` is required. The run registry (cancel + 409 concurrency) is in-process memory and breaks across multiple workers. For horizontal scale, the registry needs to move to Redis.
+> **Note:** `--workers 1` is required. The run registry (cancel + 409 concurrency) is in-process memory and breaks across multiple workers: a stop request can reach a worker that does not know the run, and a second run in the same chat is not refused. `gunicorn.conf.py` logs a warning at startup when more than one worker is configured. Serving from several workers would need the registry moved to shared storage.
 
 ---
 
