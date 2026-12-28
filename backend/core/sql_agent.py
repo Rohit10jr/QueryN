@@ -344,7 +344,7 @@ def _guardrail_refusal(messages: list[BaseMessage]) -> Optional[str]:
     )
     if not latest_user:
         return None
-    text = str(latest_user.content or "")
+    text = llm.text_of(latest_user)
     for category, regex, refusal in GUARDRAILS:
         match = regex.search(text)
         if match:
@@ -423,7 +423,7 @@ def _summarizer_llm():
 def _latest_user_text(messages: list[BaseMessage]) -> str:
     for message in reversed(messages):
         if isinstance(message, HumanMessage):
-            return str(message.content or "")
+            return llm.text_of(message)
     return ""
 
 
@@ -532,21 +532,25 @@ def _extract_token_content(token: Any) -> tuple[str, str]:
       { type: 'text',      text: '...'      }  → kind='text'
     """
     if hasattr(token, "content_blocks") and token.content_blocks:
-        block = token.content_blocks[0]
-        if isinstance(block, dict):
-            block_type = str(block.get("type") or "text")
-            text = block.get("reasoning") if block_type == "reasoning" else block.get("text", "")
-        else:
-            block_type = str(getattr(block, "type", "") or "text")
-            if block_type == "reasoning":
-                text = getattr(block, "reasoning", "")
-            else:
-                text = getattr(block, "text", "")
-        return ("reasoning" if block_type == "reasoning" else "text"), str(text or "")
 
-    if hasattr(token, "content"):
-        return "text", str(token.content or "")
-    return "text", ""
+        def read(block, key, default=""):
+            if isinstance(block, dict):
+                return block.get(key, default)
+            return getattr(block, key, default)
+
+        # A chunk is of one kind, the first block's. A chunk may carry several
+        # blocks of that kind; all of their text belongs to the reply.
+        kind = "reasoning" if read(token.content_blocks[0], "type") == "reasoning" else "text"
+        parts = []
+        for block in token.content_blocks:
+            block_type = str(read(block, "type") or "text")
+            if kind == "reasoning" and block_type == "reasoning":
+                parts.append(str(read(block, "reasoning") or ""))
+            elif kind == "text" and block_type == "text":
+                parts.append(str(read(block, "text") or ""))
+        return kind, "".join(parts)
+
+    return "text", llm.text_of(token)
 
 
 # ── View ───────────────────────────────────────────────────────────

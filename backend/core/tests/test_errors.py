@@ -170,3 +170,16 @@ def test_an_unrelated_chained_error_stays_internal():
             raise TypeError("y")
     except TypeError as error:
         assert classify_error(error).code == "INTERNAL"
+
+
+def test_a_cause_hidden_on_purpose_is_not_reported():
+    """`raise ... from None` says the earlier error is not the reason."""
+    try:
+        try:
+            raise provider_error("openai", "RateLimitError", status=429)
+        except Exception:
+            raise ValueError("unrelated") from None
+    except ValueError as e:
+        error = e
+
+    assert classify_error(error).code == "INTERNAL"

@@ -18,6 +18,7 @@ from .serializers import (
     SchemaProjectListSerializer,
     SchemaProjectUpdateSerializer,
 )
+from .services import llm
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +58,11 @@ def _format_schema_history(raw_messages) -> list[dict]:
                 {
                     "id": len(turns),
                     "role": "user",
-                    "text": str(msg.content or ""),
+                    "text": llm.text_of(msg),
                 }
             )
         elif isinstance(msg, AIMessage):
-            content = str(msg.content or "").strip()
+            content = llm.text_of(msg).strip()
             if content:
                 pending_assistant.append(content)
     flush_assistant()

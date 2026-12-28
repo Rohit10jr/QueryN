@@ -104,14 +104,14 @@ def test_a_key_is_never_returned_only_a_preview(admin_client, listing):
     text = admin_client.get(BASE).content.decode()
 
     assert SAVED_KEY not in text
-    assert "sk-s…6789" in text
+    assert provider_in(admin_client.get(BASE).json(), "openai")["key_preview"] == "…6789"
 
 
 def test_a_short_key_shows_almost_nothing():
     from core.model_views import key_preview
 
     assert key_preview("") == ""
-    assert key_preview("abcdefgh") == "…gh"
+    assert key_preview("abcdefgh") == "…"
 
 
 # ── Adding a provider ───────────────────────────────────────────────
@@ -276,8 +276,129 @@ def test_refreshing_keeps_what_was_enabled_and_drops_what_is_gone(admin_client, 
 
     body = admin_client.post(BASE + "providers/openai/refresh/").json()
 
-    models = {m["id"]: m["enabled"] for m in provider_in(body, "openai")["models"]}
-    assert models == {"big": True, "brand-new": False, "typed-by-hand": True}
+    models = {m["id"]: m for m in provider_in(body, "openai")["models"]}
+    assert {i: m["enabled"] for i, m in models.items()} == {
+        "big": True,
+        "brand-new": False,
+        "typed-by-hand": True,
+        # Enabled but no longer listed: kept, and marked, rather than dropped.
+        "small": True,
+    }
+    assert models["small"]["unlisted"] is True and models["big"]["unlisted"] is False
+
+
+def test_a_disabled_model_that_is_no_longer_listed_is_dropped(admin_client, listing):
+    add_openai(admin_client)
+    listing.return_value = [LISTED[0]]
+
+    body = admin_client.post(BASE + "providers/openai/refresh/").json()
+
+    assert [m["id"] for m in provider_in(body, "openai")["models"]] == ["big"]
+
+
+def test_a_refresh_that_fails_changes_nothing(admin_client, listing):
+    listing.side_effect = ModelListError("The provider listed no chat models for this key.")
+
+    response = admin_client.post(BASE + "providers/groq/refresh/")
+
+    assert response.status_code == 400
+    body = admin_client.get(BASE).json()
+    assert len(provider_in(body, "groq")["models"]) == 2
+    assert body["settings"]["chat_model"] == TEST_DEFAULT_MODEL
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"provider": "openai", "api_key": 123},
+        {"provider": "openai", "api_key": ["x"]},
+        {"provider": ["openai"], "api_key": "k"},
+        {"provider": {"a": 1}, "api_key": "k"},
+        ["openai"],
+    ],
+)
+def test_adding_with_values_of_the_wrong_type_is_refused(admin_client, listing, body):
+    response = admin_client.post(BASE + "providers/", body, format="json")
+
+    assert response.status_code == 400
+    assert not ModelProvider.objects.filter(provider="openai").exists()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"api_key": 123},
+        {"enabled_models": [123]},
+        {"enabled_models": "test-model-large"},
+        {"add_models": [["x"]]},
+        {"remove_models": [None]},
+        ["enabled_models"],
+    ],
+)
+def test_changing_with_values_of_the_wrong_type_is_refused(admin_client, listing, body):
+    before = provider_in(admin_client.get(BASE).json(), "groq")
+
+    response = admin_client.patch(BASE + "providers/groq/", body, format="json")
+
+    assert response.status_code == 400
+    assert provider_in(admin_client.get(BASE).json(), "groq") == before
+
+
+def test_adding_a_model_that_is_there_but_disabled_enables_it(admin_client, listing):
+    add_openai(admin_client)
+
+    body = admin_client.patch(
+        BASE + "providers/openai/", {"add_models": ["small"]}, format="json"
+    ).json()
+
+    small = next(m for m in provider_in(body, "openai")["models"] if m["id"] == "small")
+    assert small["enabled"] is True and small["custom"] is False
+
+
+def test_a_new_key_and_enabled_models_in_one_request_are_both_applied(admin_client, listing):
+    add_openai(admin_client)
+    other_key = SAVED_KEY[::-1]
+
+    body = admin_client.patch(
+        BASE + "providers/openai/",
+        {"api_key": other_key, "enabled_models": ["small"]},
+        format="json",
+    ).json()
+
+    openai = provider_in(body, "openai")
+    assert ModelProvider.objects.get(provider="openai").api_key == other_key
+    assert [m["id"] for m in openai["models"] if m["enabled"]] == ["small"]
+
+
+def test_a_provider_added_meanwhile_by_someone_else_is_a_conflict(admin_client, listing):
+    def added_meanwhile(*_args):
+        ModelProvider.objects.create(provider="openai", api_key=SAVED_KEY)
+        return LISTED
+
+    listing.side_effect = added_meanwhile
+
+    response = admin_client.post(
+        BASE + "providers/", {"provider": "openai", "api_key": SAVED_KEY}, format="json"
+    )
+
+    assert response.status_code == 409
+
+
+def test_a_change_made_while_the_provider_was_asked_is_not_overwritten(admin_client, listing):
+    """A refresh is slow; enabling a model in another tab meanwhile must survive."""
+    add_openai(admin_client)
+
+    def enabled_meanwhile(*_args):
+        row = ModelProvider.objects.get(provider="openai")
+        row.available_models = [{**m, "enabled": True} for m in row.available_models]
+        row.save()
+        return LISTED
+
+    listing.side_effect = enabled_meanwhile
+
+    body = admin_client.post(BASE + "providers/openai/refresh/").json()
+
+    assert all(m["enabled"] for m in provider_in(body, "openai")["models"])
 
 
 def test_removing_a_provider_clears_the_defaults_that_used_it(admin_client, listing):

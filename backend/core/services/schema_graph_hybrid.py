@@ -189,7 +189,7 @@ Response style (important):
 def _latest_user_text(messages: list[AnyMessage]) -> str:
     for message in reversed(messages):
         if isinstance(message, HumanMessage):
-            return str(message.content or "")
+            return llm.text_of(message)
     return ""
 
 

@@ -17,7 +17,7 @@ enables the models users may pick, and chooses the defaults:
 An API key is never returned: responses carry a short preview of it.
 """
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
@@ -53,9 +53,7 @@ def key_preview(api_key: str) -> str:
     """Enough of a key to recognise it, and no more."""
     if not api_key:
         return ""
-    if len(api_key) < 12:
-        return "…" + api_key[-2:]
-    return f"{api_key[:4]}…{api_key[-4:]}"
+    return "…" + api_key[-4:] if len(api_key) >= 12 else "…"
 
 
 def _provider_payload(row: ModelProvider) -> dict:
@@ -82,6 +80,7 @@ def _provider_payload(row: ModelProvider) -> dict:
                 "max_output_tokens": entry.get("max_output_tokens"),
                 "enabled": bool(entry.get("enabled")),
                 "custom": bool(entry.get("custom")),
+                "unlisted": bool(entry.get("unlisted")),
             }
             for entry in row.available_models or []
             if entry.get("id")
@@ -125,16 +124,22 @@ def _merge_listed(listed: list[dict], existing: list[dict]) -> list[dict]:
     """The provider's current list, keeping what the admin enabled or typed.
 
     A model the admin typed by hand stays even if the provider does not list
-    it. A listed model that has disappeared is dropped.
+    it. A listed model that has disappeared is dropped, unless it is enabled:
+    then it stays, marked `unlisted`, because people may be using it.
     """
     before = {entry["id"]: entry for entry in existing or [] if entry.get("id")}
     merged = [
         {**entry, "enabled": bool(before.get(entry["id"], {}).get("enabled"))} for entry in listed
     ]
     listed_ids = {entry["id"] for entry in listed}
-    merged += [
-        entry for entry in before.values() if entry.get("custom") and entry["id"] not in listed_ids
-    ]
+    for entry in before.values():
+        if entry["id"] in listed_ids:
+            continue
+        if entry.get("custom"):
+            merged.append(entry)
+        elif entry.get("enabled"):
+            # Still in use: kept, and marked so the admin can see it and decide.
+            merged.append({**entry, "unlisted": True})
     return merged
 
 
@@ -182,6 +187,31 @@ class AdminModelsView(APIView):
         return Response(_state())
 
 
+def _body(request) -> dict | None:
+    """The JSON body, if it is an object."""
+    return request.data if isinstance(request.data, dict) else None
+
+
+def _key_from(data: dict) -> str | None:
+    """The `api_key` of a body as text; None when it is not text."""
+    value = data.get("api_key", "")
+    if value is None:
+        return ""
+    return value.strip() if isinstance(value, str) else None
+
+
+def _id_list(data: dict, field: str) -> list[str] | None:
+    """A list of model ids from the body; None when it is anything else."""
+    ids = data.get(field)
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        return None
+    return ids
+
+
+NOT_AN_OBJECT = "Send a JSON object."
+KEY_NOT_TEXT = "api_key must be text."
+
+
 class AdminProviderListView(APIView):
     """Add a provider.
 
@@ -194,12 +224,18 @@ class AdminProviderListView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request):
-        provider = request.data.get("provider")
-        api_key = (request.data.get("api_key") or "").strip()
-        if provider not in llm.installed_providers():
+        data = _body(request)
+        if data is None:
+            return _error(NOT_AN_OBJECT)
+        provider = data.get("provider")
+        api_key = _key_from(data)
+        if api_key is None:
+            return _error(KEY_NOT_TEXT)
+        if not isinstance(provider, str) or provider not in llm.installed_providers():
             return _error("Unknown provider.")
+        already = _error("This provider has already been added.", status.HTTP_409_CONFLICT)
         if ModelProvider.objects.filter(provider=provider).exists():
-            return _error("This provider has already been added.", status.HTTP_409_CONFLICT)
+            return already
         effective_key = api_key or llm.env_api_key(provider)
         if not effective_key:
             return _error("Enter an API key for this provider.")
@@ -208,11 +244,16 @@ class AdminProviderListView(APIView):
         except ModelListError as e:
             return _error(str(e))
 
-        ModelProvider.objects.create(
-            provider=provider,
-            api_key=api_key,
-            available_models=_merge_listed(listed, []),
-        )
+        try:
+            with transaction.atomic():
+                ModelProvider.objects.create(
+                    provider=provider,
+                    api_key=api_key,
+                    available_models=_merge_listed(listed, []),
+                )
+        except IntegrityError:
+            # Added by someone else while the key was being checked.
+            return already
         return Response(_state(), status=status.HTTP_201_CREATED)
 
 
@@ -224,70 +265,85 @@ class AdminProviderDetailView(APIView):
       key, so the one in the environment is used.
     - `enabled_models`: the ids users may pick; every other model is disabled.
     - `add_models`: ids to add by hand, for a model the provider does not list.
-      They are added enabled.
+      They are added enabled; an id that is already there is enabled.
     - `remove_models`: ids of hand-added models to remove.
     """
 
     permission_classes = [IsAdminUser]
 
     def patch(self, request, provider):
-        row = ModelProvider.objects.filter(provider=provider).first()
-        if row is None:
-            return _error("This provider has not been added.", status.HTTP_404_NOT_FOUND)
-        data = request.data
+        data = _body(request)
+        if data is None:
+            return _error(NOT_AN_OBJECT)
+        missing = _error("This provider has not been added.", status.HTTP_404_NOT_FOUND)
+        if not ModelProvider.objects.filter(provider=provider).exists():
+            return missing
 
+        # Everything is checked before anything is asked of the provider.
+        lists: dict[str, list[str]] = {}
+        for field in ("add_models", "remove_models", "enabled_models"):
+            if field in data:
+                ids = _id_list(data, field)
+                if ids is None:
+                    return _error(f"{field} must be a list of model ids.")
+                lists[field] = ids
+        to_add = [_clean_model_id(raw) for raw in lists.get("add_models", [])]
+        if None in to_add:
+            return _error("A model id must be a short text without spaces.")
+
+        new_key = None
+        listed = None
         if "api_key" in data:
-            api_key = (data.get("api_key") or "").strip()
-            effective_key = api_key or llm.env_api_key(provider)
+            new_key = _key_from(data)
+            if new_key is None:
+                return _error(KEY_NOT_TEXT)
+            effective_key = new_key or llm.env_api_key(provider)
             if not effective_key:
                 return _error("Without a saved key this provider has no key at all.")
             try:
+                # The slow call to the provider, made outside any transaction.
                 listed = _fetch_models(provider, effective_key)
             except ModelListError as e:
                 return _error(str(e))
-            row.api_key = api_key
-            if model_listing.can_list(provider):
-                row.available_models = _merge_listed(listed, row.available_models)
 
-        models = [dict(entry) for entry in row.available_models or []]
-        added: set[str] = set()
-
-        if "add_models" in data:
-            ids = data.get("add_models")
-            if not isinstance(ids, list):
-                return _error("add_models must be a list of model ids.")
-            known = {entry["id"] for entry in models}
-            for raw in ids:
-                model_id = _clean_model_id(raw)
-                if model_id is None:
-                    return _error("A model id must be a short text without spaces.")
-                if model_id not in known:
-                    models.append(
-                        {"id": model_id, "name": model_id, "enabled": True, "custom": True}
-                    )
-                    known.add(model_id)
-                    added.add(model_id)
-
-        if "remove_models" in data:
-            ids = data.get("remove_models")
-            if not isinstance(ids, list):
-                return _error("remove_models must be a list of model ids.")
-            models = [entry for entry in models if not (entry.get("custom") and entry["id"] in ids)]
-
-        if "enabled_models" in data:
-            ids = data.get("enabled_models")
-            if not isinstance(ids, list):
-                return _error("enabled_models must be a list of model ids.")
-            unknown = sorted(set(map(str, ids)) - {entry["id"] for entry in models})
-            if unknown:
-                return _error(f"Not a model of this provider: {', '.join(unknown)}")
-            for entry in models:
-                # A model added in this same request stays enabled.
-                entry["enabled"] = entry["id"] in ids or entry["id"] in added
-
+        # The row is read again and locked, so a change made by someone else
+        # while the provider was being asked is not overwritten.
         with transaction.atomic():
+            row = ModelProvider.objects.select_for_update().filter(provider=provider).first()
+            if row is None:
+                return missing
+            models = [dict(entry) for entry in row.available_models or []]
+            if new_key is not None:
+                row.api_key = new_key
+                if model_listing.can_list(provider):
+                    models = _merge_listed(listed, models)
+
+            by_id = {entry["id"]: entry for entry in models}
+            added: set[str] = set()
+            for model_id in to_add:
+                if model_id in by_id:
+                    by_id[model_id]["enabled"] = True
+                else:
+                    entry = {"id": model_id, "name": model_id, "enabled": True, "custom": True}
+                    models.append(entry)
+                    by_id[model_id] = entry
+                added.add(model_id)
+
+            if "remove_models" in lists:
+                gone = set(lists["remove_models"])
+                models = [e for e in models if not (e.get("custom") and e["id"] in gone)]
+
+            if "enabled_models" in lists:
+                wanted = set(lists["enabled_models"])
+                unknown = sorted(wanted - {entry["id"] for entry in models})
+                if unknown:
+                    return _error(f"Not a model of this provider: {', '.join(unknown)}")
+                for entry in models:
+                    # A model added in this same request stays enabled.
+                    entry["enabled"] = entry["id"] in wanted or entry["id"] in added
+
             row.available_models = models
-            row.save()
+            row.save(update_fields=["api_key", "available_models", "updated_at"])
             _drop_unusable_defaults()
         return Response(_state())
 
@@ -307,9 +363,9 @@ class AdminProviderRefreshView(APIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request, provider):
-        row = ModelProvider.objects.filter(provider=provider).first()
-        if row is None:
-            return _error("This provider has not been added.", status.HTTP_404_NOT_FOUND)
+        missing = _error("This provider has not been added.", status.HTTP_404_NOT_FOUND)
+        if not ModelProvider.objects.filter(provider=provider).exists():
+            return missing
         if not model_listing.can_list(provider):
             return _error("This provider's models cannot be listed; add them by id.")
         try:
@@ -317,8 +373,11 @@ class AdminProviderRefreshView(APIView):
         except ModelListError as e:
             return _error(str(e))
         with transaction.atomic():
+            row = ModelProvider.objects.select_for_update().filter(provider=provider).first()
+            if row is None:
+                return missing
             row.available_models = _merge_listed(listed, row.available_models)
-            row.save()
+            row.save(update_fields=["available_models", "updated_at"])
             _drop_unusable_defaults()
         return Response(_state())
 

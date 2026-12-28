@@ -132,15 +132,61 @@ def test_mistral_skips_models_that_cannot_chat(answer):
     assert [m["id"] for m in model_listing.list_models("mistralai", KEY)] == ["m-large"]
 
 
-@pytest.mark.parametrize("status", [400, 401, 403])
-def test_a_rejected_key_is_reported_as_such(answer, status):
-    answer({"error": {"message": f"Invalid API Key {KEY}"}}, status=status)
+def test_a_rejected_key_is_reported_as_such(answer):
+    answer({"error": {"message": f"Invalid API Key {KEY}"}}, status=401)
 
     with pytest.raises(ModelListError) as error:
         model_listing.list_models("groq", KEY)
 
     assert error.value.invalid_key is True
     assert KEY not in str(error.value)  # the provider's text is not passed on
+
+
+def test_googles_400_for_a_wrong_key_is_a_rejected_key(answer):
+    answer(
+        {"error": {"status": "INVALID_ARGUMENT", "details": [{"reason": "API_KEY_INVALID"}]}},
+        status=400,
+    )
+
+    with pytest.raises(ModelListError) as error:
+        model_listing.list_models("google_genai", KEY)
+
+    assert error.value.invalid_key is True
+
+
+@pytest.mark.parametrize("status", [400, 403])
+def test_a_refusal_that_is_not_about_the_key_does_not_blame_the_key(answer, status):
+    """A restricted key or a region block also answers 403; the key may be fine."""
+    answer({"error": {"message": f"Not allowed for {KEY}"}}, status=status)
+
+    with pytest.raises(ModelListError) as error:
+        model_listing.list_models("openai", KEY)
+
+    assert error.value.invalid_key is False
+    assert KEY not in str(error.value)
+
+
+def test_an_empty_list_is_an_error_not_a_key_without_models(answer):
+    answer({})
+
+    with pytest.raises(ModelListError, match="no chat models"):
+        model_listing.list_models("openai", KEY)
+
+
+def test_a_key_with_characters_a_header_cannot_carry_is_refused_unsent(answer):
+    with pytest.raises(ModelListError) as error:
+        model_listing.list_models("openai", "\u201csk-pasted-with-a-quote")
+
+    assert error.value.invalid_key is True
+
+
+@pytest.mark.parametrize(
+    "model_id", ["gpt-3.5-turbo-instruct", "babbage-002", "grok-imagine-video"]
+)
+def test_models_that_are_not_for_chat_are_left_out(answer, model_id):
+    answer({"data": [{"id": model_id}, {"id": "chat-model"}]})
+
+    assert [m["id"] for m in model_listing.list_models("openai", KEY)] == ["chat-model"]
 
 
 def test_a_provider_failure_is_not_blamed_on_the_key(answer):

@@ -45,14 +45,29 @@ def _get(url: str, *, headers: dict, params: dict | None = None) -> dict:
         raise ModelListError(
             f"The provider could not be reached ({type(e).__name__}). Try again."
         ) from None
-    if response.status_code in (400, 401, 403):
+    if response.status_code == 401 or _says_key_is_invalid(response):
         raise ModelListError("The provider rejected this API key.", invalid_key=True)
+    if response.status_code == 403:
+        # A real key can be refused too: a restricted key, a region, or an
+        # API that is not switched on for the account.
+        raise ModelListError(
+            "The provider did not allow this key to list its models (403). "
+            "Check the key's permissions with the provider."
+        )
     if response.status_code >= 400:
         raise ModelListError(f"The provider answered with an error ({response.status_code}).")
     try:
         return response.json()
     except ValueError:
         raise ModelListError("The provider's answer could not be read.") from None
+
+
+def _says_key_is_invalid(response) -> bool:
+    """Google answers 400, not 401, for a wrong key and says so in the body."""
+    if response.status_code != 400:
+        return False
+    body = response.text or ""
+    return "API_KEY_INVALID" in body or "API key not valid" in body
 
 
 def _entry(model_id, name=None, context_window=None, max_output_tokens=None) -> dict:
@@ -86,6 +101,10 @@ _NOT_CHAT = (
     "realtime",
     "sora",
     "orpheus",
+    "video",
+    "instruct",
+    "babbage",
+    "davinci",
 )
 
 
@@ -221,6 +240,16 @@ def can_list(provider: str) -> bool:
 def _run(lister: Callable[[str], list[dict]], api_key: str) -> list[dict]:
     if not api_key:
         raise ModelListError("No API key was given.", invalid_key=True)
+    if not api_key.isascii() or not api_key.isprintable():
+        # Such a key cannot be sent in a header; a pasted smart quote does this.
+        raise ModelListError(
+            "This API key contains characters a key cannot have. Paste it again.",
+            invalid_key=True,
+        )
+    return _listed(lister, api_key)
+
+
+def _listed(lister: Callable[[str], list[dict]], api_key: str) -> list[dict]:
     try:
         models = lister(api_key)
     except ModelListError:
@@ -236,7 +265,12 @@ def list_models(provider: str, api_key: str) -> list[dict]:
     lister = CHAT_LISTERS.get(provider)
     if lister is None:
         raise ModelListError("This provider's models cannot be listed; type the model id.")
-    return _run(lister, api_key)
+    models = _run(lister, api_key)
+    if not models:
+        # An empty answer is far more likely a changed or broken reply than a
+        # key with no models, and acting on it would drop every enabled model.
+        raise ModelListError("The provider listed no chat models for this key.")
+    return models
 
 
 def list_embedding_models(provider: str, api_key: str) -> list[dict]:
