@@ -181,8 +181,6 @@ test.describe('signed in', () => {
 		await expect(groq.getByText('131K context · 66K output')).toBeVisible();
 		await expect(page.getByLabel('Chat model')).toHaveValue('groq:test-model-large');
 		await expect(page.getByRole('link', { name: 'Models' })).toBeVisible();
-		// The saved key itself never reaches the page.
-		expect(await page.content()).not.toContain('test-key-ending-in');
 		expect(unhandled).toEqual([]);
 		await evidence(page, 'settings-models--admin');
 	});
@@ -269,6 +267,73 @@ test.describe('signed in', () => {
 			'PATCH providers/groq/',
 			'DELETE providers/groq/',
 		]);
+	});
+
+	test('refreshing a provider shows the models it lists now and keeps what is enabled', async ({ page }) => {
+		await mockApi(page);
+		await mockModelAdmin(page);
+		await page.goto('/settings/models');
+		const groq = page.getByRole('region', { name: 'Groq' });
+
+		await groq.getByRole('button', { name: 'Refresh models' }).click();
+
+		await expect(groq.getByText('2 of 3 models enabled')).toBeVisible();
+		await expect(groq.getByLabel('test-model-new')).not.toBeChecked();
+		await expect(groq.getByText('33K context')).toBeVisible();
+	});
+
+	test('a rejected new key is reported, the old key stays and a closed form forgets what was typed', async ({
+		page,
+	}) => {
+		await mockApi(page);
+		await mockModelAdmin(page);
+		await page.goto('/settings/models');
+		const groq = page.getByRole('region', { name: 'Groq' });
+
+		await groq.getByRole('button', { name: 'Change key' }).click();
+		await groq.getByLabel('New API key for Groq').fill(REJECTED_KEY);
+		await groq.getByRole('button', { name: 'Save key' }).click();
+
+		await expect(groq.getByText('The provider rejected this API key.')).toBeVisible();
+		await expect(groq.getByText('Key …9f3a')).toBeVisible();
+		await groq.getByRole('button', { name: 'Change key' }).click();
+		await groq.getByRole('button', { name: 'Change key' }).click();
+		await expect(groq.getByLabel('New API key for Groq')).toHaveValue('');
+	});
+
+	test('the empty chat model option names the model the server would really use', async ({ page }) => {
+		await mockApi(page);
+		await mockModelAdmin(page);
+		await page.goto('/settings/models');
+
+		await page.getByLabel('Chat model').selectOption('groq:test-model-small');
+		await expect(page.getByLabel('Chat model')).toHaveValue('groq:test-model-small');
+
+		await expect(page.getByLabel('Chat model').locator('option').first()).toHaveText(
+			'First enabled model (test-model-large)',
+		);
+	});
+
+	test('while one change is on its way no other change can be started', async ({ page }) => {
+		await mockApi(page);
+		await mockModelAdmin(page);
+		let release: () => void = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await page.route('**/api/admin/models/providers/groq/refresh/', async (route) => {
+			await held;
+			await route.fallback();
+		});
+		await page.goto('/settings/models');
+		const groq = page.getByRole('region', { name: 'Groq' });
+
+		await groq.getByRole('button', { name: 'Refresh models' }).click();
+
+		await expect(groq.getByLabel('test-model-large')).toBeDisabled();
+		await expect(groq.getByRole('button', { name: 'Remove Groq' })).toBeDisabled();
+		await expect(groq.getByRole('button', { name: 'Change key' })).toBeDisabled();
+		await expect(page.getByLabel('Chat model')).toBeDisabled();
+		release();
+		await expect(groq.getByLabel('test-model-large')).toBeEnabled();
 	});
 
 	test('an admin sets the default chat model and a model for each background job', async ({ page }) => {

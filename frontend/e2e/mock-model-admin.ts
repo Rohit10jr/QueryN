@@ -125,7 +125,7 @@ export async function mockModelAdmin(
 				label: p.label,
 				installed: true,
 				can_list_models: true,
-				key_source: p.apiKey ? 'saved' : 'environment',
+				key_source: p.apiKey ? 'saved' : KEY_IN_ENVIRONMENT.includes(p.provider) ? 'environment' : 'none',
 				key_preview: p.apiKey ? `…${p.apiKey.slice(-4)}` : '…env1',
 				models: p.models,
 			})),
@@ -163,6 +163,9 @@ export async function mockModelAdmin(
 			if (apiKey === REJECTED_KEY) {
 				return json(route, { error: 'The provider rejected this API key.' }, 400);
 			}
+			if (providers.some((p) => p.provider === slug)) {
+				return json(route, { error: 'This provider has already been added.' }, 409);
+			}
 			providers.push({ provider: slug, label: LABELS[slug], apiKey, models: listed(slug) });
 			return json(route, state(), 201);
 		}
@@ -180,6 +183,18 @@ export async function mockModelAdmin(
 			return json(route, state());
 		}
 		if (method === 'POST' && match[2]) {
+			// The provider now lists one more model.
+			if (!provider.models.some((m) => m.id === 'test-model-new')) {
+				provider.models.push({
+					id: 'test-model-new',
+					name: 'test-model-new',
+					context_window: 32768,
+					max_output_tokens: null,
+					enabled: false,
+					custom: false,
+					unlisted: false,
+				});
+			}
 			return json(route, state());
 		}
 		if (method === 'PATCH') {
@@ -190,6 +205,11 @@ export async function mockModelAdmin(
 				provider.apiKey = body.api_key;
 			}
 			for (const id of (body.add_models as string[] | undefined) ?? []) {
+				const existing = provider.models.find((m) => m.id === id);
+				if (existing) {
+					existing.enabled = true;
+					continue;
+				}
 				provider.models.push({
 					id,
 					name: id,
@@ -204,6 +224,10 @@ export async function mockModelAdmin(
 			provider.models = provider.models.filter((m) => !(m.custom && removed.includes(m.id)));
 			if (Array.isArray(body.enabled_models)) {
 				const wanted = body.enabled_models as string[];
+				const unknown = wanted.filter((id) => !provider.models.some((m) => m.id === id));
+				if (unknown.length) {
+					return json(route, { error: `Not a model of this provider: ${unknown.join(', ')}` }, 400);
+				}
 				provider.models = provider.models.map((m) => ({ ...m, enabled: wanted.includes(m.id) }));
 			}
 			return json(route, state());

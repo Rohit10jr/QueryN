@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import type { UseMutationResult } from '@tanstack/react-query';
 import type {
 	AdminModel,
 	AdminProvider,
@@ -29,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { MODELS_QUERY_KEY } from '@/queries/use-models-query';
 
 export const MODEL_ADMIN_QUERY_KEY = ['model-admin'] as const;
+const MODEL_ADMIN_MUTATION_KEY = ['model-admin', 'change'] as const;
 
 const selectClass = cn(
 	'h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm',
@@ -60,18 +62,35 @@ function useModelAdmin() {
 		queryKey: MODEL_ADMIN_QUERY_KEY,
 		queryFn: () => modelAdminApi.get(),
 		retry: false,
+		// A refetch landing after a change's answer would put older data back.
+		refetchOnWindowFocus: false,
 	});
 	const mutation = useMutation({
+		mutationKey: MODEL_ADMIN_MUTATION_KEY,
 		mutationFn: (call: () => Promise<ModelAdminState>) => call(),
 		onSuccess: (state) => {
 			queryClient.setQueryData(MODEL_ADMIN_QUERY_KEY, state);
 			queryClient.invalidateQueries({ queryKey: MODELS_QUERY_KEY });
 		},
 	});
-	return { query, mutation };
+	// True while any change is on its way, not only the latest one, so two
+	// changes never overlap and their answers cannot arrive out of order.
+	const busy = useIsMutating({ mutationKey: MODEL_ADMIN_MUTATION_KEY }) > 0;
+	return { query, mutation, busy };
 }
 
-type Change = ReturnType<typeof useModelAdmin>['mutation'];
+interface Change {
+	mutateAsync: UseMutationResult<ModelAdminState, Error, () => Promise<ModelAdminState>>['mutateAsync'];
+	busy: boolean;
+}
+
+/** Password managers fill a password field unless told it holds a new secret. */
+const keyFieldProps = {
+	type: 'password',
+	autoComplete: 'new-password',
+	'data-1p-ignore': true,
+	'data-lpignore': 'true',
+} as const;
 
 export function SettingsModels() {
 	const session = useSession();
@@ -79,6 +98,16 @@ export function SettingsModels() {
 
 	if (session.isPending) {
 		return <Skeleton className='h-40 w-full rounded-xl' />;
+	}
+	if (session.isError) {
+		return (
+			<SettingsCard title='Models' titleSize='lg'>
+				<p className='text-sm text-destructive'>Your account could not be loaded.</p>
+				<Button variant='outline' className='self-start' onClick={() => session.refetch()}>
+					Try again
+				</Button>
+			</SettingsCard>
+		);
 	}
 	if (!isAdmin) {
 		return (
@@ -94,8 +123,9 @@ export function SettingsModels() {
 }
 
 function ModelAdmin() {
-	const { query, mutation } = useModelAdmin();
+	const { query, mutation, busy } = useModelAdmin();
 	const state = query.data;
+	const change: Change = { mutateAsync: mutation.mutateAsync, busy };
 
 	if (query.isPending) {
 		return <Skeleton className='h-64 w-full rounded-xl' />;
@@ -126,12 +156,20 @@ function ModelAdmin() {
 					</p>
 				)}
 				{state.providers.map((provider) => (
-					<ProviderSection key={provider.provider} provider={provider} change={mutation} />
+					<ProviderSection
+						key={provider.provider}
+						provider={provider}
+						keyInEnvironment={
+							state.available_providers.find((p) => p.provider === provider.provider)
+								?.key_in_environment === true
+						}
+						change={change}
+					/>
 				))}
-				<AddProvider state={state} change={mutation} />
+				<AddProvider state={state} change={change} />
 			</SettingsCard>
 
-			<DefaultModels state={state} change={mutation} />
+			<DefaultModels state={state} change={change} />
 		</>
 	);
 }
@@ -143,23 +181,27 @@ function AddProvider({ state, change }: { state: ModelAdminState; change: Change
 	const [provider, setProvider] = useState('');
 	const [apiKey, setApiKey] = useState('');
 	const [error, setError] = useState<string | null>(null);
+	const [adding, setAdding] = useState(false);
 
 	if (choices.length === 0) {
 		return null;
 	}
 	const chosen = choices.find((p) => p.provider === provider);
-	const canAdd = !!chosen && (!!apiKey.trim() || chosen.key_in_environment) && !change.isPending;
+	const canAdd = !!chosen && (!!apiKey.trim() || chosen.key_in_environment) && !change.busy;
 
 	const add = async (event: React.FormEvent) => {
 		event.preventDefault();
 		if (!chosen) return;
 		setError(null);
+		setAdding(true);
 		try {
 			await change.mutateAsync(() => modelAdminApi.addProvider(chosen.provider, apiKey.trim()));
 			setProvider('');
 			setApiKey('');
 		} catch (e) {
 			setError(errorMessage(e));
+		} finally {
+			setAdding(false);
 		}
 	};
 
@@ -185,24 +227,25 @@ function AddProvider({ state, change }: { state: ModelAdminState; change: Change
 				</select>
 				<div className='flex-1'>
 					<Input
-						type='password'
+						{...keyFieldProps}
 						aria-label='API key'
 						placeholder={
 							chosen?.key_in_environment ? 'Leave empty to use the key from the environment' : 'API key'
 						}
-						autoComplete='off'
 						value={apiKey}
 						onChange={(e) => setApiKey(e.target.value)}
 					/>
 				</div>
 				<Button type='submit' disabled={!canAdd}>
 					<Plus className='size-4' />
-					{change.isPending ? 'Checking…' : 'Add'}
+					{adding ? 'Checking…' : 'Add'}
 				</Button>
 			</div>
 			<p className='text-xs text-muted-foreground'>
-				The key is checked with the provider before it is saved. It is stored encrypted and never
-				shown again.
+				{chosen && !chosen.can_list_models
+					? 'This provider cannot be asked for its models, so the key is first used when someone chats.'
+					: 'The key is checked with the provider before it is saved.'}{' '}
+				It is stored encrypted and never shown again.
 			</p>
 			{error && <p className='text-sm text-destructive'>{error}</p>}
 		</form>
@@ -211,12 +254,26 @@ function AddProvider({ state, change }: { state: ModelAdminState; change: Change
 
 // ── One provider and its models ─────────────────────────────────────
 
-function ProviderSection({ provider, change }: { provider: AdminProvider; change: Change }) {
+function ProviderSection({
+	provider,
+	keyInEnvironment,
+	change,
+}: {
+	provider: AdminProvider;
+	keyInEnvironment: boolean;
+	change: Change;
+}) {
 	const [error, setError] = useState<string | null>(null);
 	const [editingKey, setEditingKey] = useState(false);
 	const [newKey, setNewKey] = useState('');
 	const [modelId, setModelId] = useState('');
 	const [confirmRemove, setConfirmRemove] = useState(false);
+	const [savingKey, setSavingKey] = useState(false);
+
+	const closeKeyForm = () => {
+		setEditingKey(false);
+		setNewKey('');
+	};
 
 	const run = async (call: () => Promise<ModelAdminState>): Promise<boolean> => {
 		setError(null);
@@ -241,10 +298,19 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 
 	const saveKey = async (event: React.FormEvent) => {
 		event.preventDefault();
+		setSavingKey(true);
 		if (await run(() => modelAdminApi.changeProvider(provider.provider, { api_key: newKey.trim() }))) {
-			setEditingKey(false);
-			setNewKey('');
+			closeKeyForm();
 		}
+		setSavingKey(false);
+	};
+
+	const useEnvironmentKey = async () => {
+		setSavingKey(true);
+		if (await run(() => modelAdminApi.changeProvider(provider.provider, { api_key: '' }))) {
+			closeKeyForm();
+		}
+		setSavingKey(false);
 	};
 
 	const addModel = async (event: React.FormEvent) => {
@@ -281,14 +347,19 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 					<Button
 						variant='outline'
 						size='sm'
-						disabled={change.isPending}
+						disabled={change.busy}
 						onClick={() => run(() => modelAdminApi.refreshProvider(provider.provider))}
 					>
 						<RefreshCw className='size-3.5' />
 						Refresh models
 					</Button>
 				)}
-				<Button variant='outline' size='sm' onClick={() => setEditingKey((v) => !v)}>
+				<Button
+					variant='outline'
+					size='sm'
+					disabled={change.busy}
+					onClick={() => (editingKey ? closeKeyForm() : setEditingKey(true))}
+				>
 					<KeyRound className='size-3.5' />
 					Change key
 				</Button>
@@ -296,6 +367,7 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 					variant='destructive-soft'
 					size='sm'
 					aria-label={`Remove ${provider.label}`}
+					disabled={change.busy}
 					onClick={() => setConfirmRemove(true)}
 				>
 					<Trash2 className='size-3.5' />
@@ -306,21 +378,31 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 				<form onSubmit={saveKey} className='flex flex-col gap-2 md:flex-row'>
 					<div className='flex-1'>
 						<Input
-							type='password'
+							{...keyFieldProps}
 							aria-label={`New API key for ${provider.label}`}
 							placeholder='New API key'
-							autoComplete='off'
 							value={newKey}
 							onChange={(e) => setNewKey(e.target.value)}
 						/>
 					</div>
-					<Button type='submit' disabled={!newKey.trim() || change.isPending}>
-						{change.isPending ? 'Checking…' : 'Save key'}
+					<Button type='submit' disabled={!newKey.trim() || change.busy}>
+						{savingKey ? 'Checking…' : 'Save key'}
 					</Button>
+					{provider.key_source === 'saved' && keyInEnvironment && (
+						<Button type='button' variant='outline' disabled={change.busy} onClick={useEnvironmentKey}>
+							Use the key from the environment
+						</Button>
+					)}
 				</form>
 			)}
 
 			{error && <p className='text-sm text-destructive'>{error}</p>}
+			{!provider.installed && (
+				<p className='text-sm text-destructive'>
+					The package for this provider is not installed on the server, so its models cannot be
+					used.
+				</p>
+			)}
 
 			{provider.models.length === 0 ? (
 				<p className='text-sm text-muted-foreground'>
@@ -337,7 +419,7 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 								id={`model-${provider.provider}-${model.id}`}
 								className='size-4 accent-primary'
 								checked={model.enabled}
-								disabled={change.isPending}
+								disabled={change.busy}
 								onChange={() => toggle(model)}
 							/>
 							<label
@@ -354,7 +436,8 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 								<button
 									type='button'
 									aria-label={`Remove ${model.id}`}
-									className='text-muted-foreground hover:text-destructive'
+									className='text-muted-foreground hover:text-destructive disabled:opacity-50'
+									disabled={change.busy}
 									onClick={() =>
 										run(() =>
 											modelAdminApi.changeProvider(provider.provider, {
@@ -380,7 +463,7 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 						onChange={(e) => setModelId(e.target.value)}
 					/>
 				</div>
-				<Button type='submit' variant='outline' disabled={!modelId.trim() || change.isPending}>
+				<Button type='submit' variant='outline' disabled={!modelId.trim() || change.busy}>
 					Add model
 				</Button>
 			</form>
@@ -397,6 +480,7 @@ function ProviderSection({ provider, change }: { provider: AdminProvider; change
 					<AlertDialogFooter>
 						<AlertDialogCancel>Cancel</AlertDialogCancel>
 						<AlertDialogAction
+							disabled={change.busy}
 							onClick={() => run(() => modelAdminApi.removeProvider(provider.provider))}
 						>
 							Remove
@@ -463,9 +547,9 @@ function DefaultModels({ state, change }: { state: ModelAdminState; change: Chan
 		}
 	};
 
-	const firstEnabled = models.find((m) => m.id === state.default_model);
-	const chatFallback = firstEnabled
-		? `First enabled model (${firstEnabled.name})`
+	// With no chat model chosen the server uses the first enabled one.
+	const chatFallback = models.length
+		? `First enabled model (${models[0].name})`
 		: 'First enabled model';
 
 	return (
@@ -487,7 +571,7 @@ function DefaultModels({ state, change }: { state: ModelAdminState; change: Chan
 					value={settings.chat_model}
 					models={models}
 					emptyLabel={chatFallback}
-					disabled={nothingEnabled || change.isPending}
+					disabled={nothingEnabled || change.busy}
 					onChange={(value) => save({ chat_model: value })}
 				/>
 				<p className='text-xs text-muted-foreground'>
@@ -513,7 +597,7 @@ function DefaultModels({ state, change }: { state: ModelAdminState; change: Chan
 								name='background-mode'
 								className='accent-primary'
 								checked={settings.background_mode === mode}
-								disabled={change.isPending}
+								disabled={change.busy}
 								onChange={() => save({ background_mode: mode })}
 							/>
 							{label}
@@ -527,7 +611,7 @@ function DefaultModels({ state, change }: { state: ModelAdminState; change: Chan
 						value={settings.background_model}
 						models={models}
 						emptyLabel='Same as the chat model'
-						disabled={nothingEnabled || change.isPending}
+						disabled={nothingEnabled || change.busy}
 						onChange={(value) => save({ background_model: value })}
 					/>
 				) : (
@@ -544,7 +628,7 @@ function DefaultModels({ state, change }: { state: ModelAdminState; change: Chan
 										value={settings[job.field]}
 										models={models}
 										emptyLabel='Same as the chat model'
-										disabled={nothingEnabled || change.isPending}
+										disabled={nothingEnabled || change.busy}
 										onChange={(value) => save({ [job.field]: value })}
 									/>
 								</div>
