@@ -1,14 +1,14 @@
 """Deleting a chat also clears its saved agent conversation.
 
 The chat views reach the SQL agent's checkpointer through
-`views._chat_checkpointer`; it is replaced here so no agent is loaded.
+`chat_views._chat_checkpointer`; it is replaced here so no agent is loaded.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from core import views
+from core import chat_views
 from core.models import ChatSession
 
 
@@ -23,7 +23,7 @@ class RecordingCheckpointer:
 @pytest.fixture
 def checkpointer(monkeypatch):
     recorder = RecordingCheckpointer()
-    monkeypatch.setattr(views, "_chat_checkpointer", lambda: recorder)
+    monkeypatch.setattr(chat_views, "_chat_checkpointer", lambda: recorder)
     return recorder
 
 
@@ -53,4 +53,4 @@ def test_bulk_delete_clears_only_non_starred_chats(authed_client, user, checkpoi
 def test_the_chat_checkpointer_is_the_sql_agents():
     from core.sql_agent import _checkpointer
 
-    assert views._chat_checkpointer() is _checkpointer
+    assert chat_views._chat_checkpointer() is _checkpointer

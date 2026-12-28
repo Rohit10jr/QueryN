@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
-from . import memory_views, views
+from . import auth_views, chat_views, memory_views
 from .connection_views import (
     ConnectionDetailView,
     ConnectionListView,
@@ -30,31 +30,37 @@ from .sql_views import (
 
 urlpatterns = [
     # JWT auth
-    path("token/", views.EmailTokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("token/", auth_views.EmailTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("token/verify/", TokenVerifyView.as_view(), name="token_verify"),
     # User
-    path("signup/", views.signup, name="signup"),
-    path("email/verify/", views.email_verify, name="email_verify"),
-    path("email/verify/resend/", views.resend_verification, name="resend_verification"),
-    path("logout/", views.logout, name="logout"),
-    path("whoami/", views.current_user, name="current_user"),
-    path("update-profile/", views.update_user_profile, name="update_profile"),
+    path("signup/", auth_views.signup, name="signup"),
+    path("email/verify/", auth_views.email_verify, name="email_verify"),
+    path("email/verify/resend/", auth_views.resend_verification, name="resend_verification"),
+    path("logout/", auth_views.logout, name="logout"),
+    path("whoami/", auth_views.current_user, name="current_user"),
+    path("update-profile/", auth_views.update_user_profile, name="update_profile"),
     # Password reset (forgot password)
-    path("password/reset/", views.password_reset, name="password_reset"),
-    path("password/reset/validate/", views.password_reset_validate, name="password_reset_validate"),
-    path("password/reset/confirm/", views.password_reset_confirm, name="password_reset_confirm"),
+    path("password/reset/", auth_views.password_reset, name="password_reset"),
+    path(
+        "password/reset/validate/",
+        auth_views.password_reset_validate,
+        name="password_reset_validate",
+    ),
+    path(
+        "password/reset/confirm/", auth_views.password_reset_confirm, name="password_reset_confirm"
+    ),
     # Password change (authenticated)
-    path("password/change/", views.password_change, name="password_change"),
+    path("password/change/", auth_views.password_change, name="password_change"),
     # generic chat session
-    path("threads/<str:thread_id>/history/", views.ChatHistoryView.as_view()),
-    path("threads/", views.ChatListView.as_view()),
-    path("threads/<str:thread_id>/", views.ChatDetailView.as_view()),
-    # path("threads/<str:thread_id>/delete/", views.ChatDeleteView.as_view()),
+    path("threads/<str:thread_id>/history/", chat_views.ChatHistoryView.as_view()),
+    path("threads/", chat_views.ChatListView.as_view()),
+    path("threads/<str:thread_id>/", chat_views.ChatDetailView.as_view()),
+    # path("threads/<str:thread_id>/delete/", chat_views.ChatDeleteView.as_view()),
     # Bulk cleanup — removes every non-starred chat AND non-starred schema
     # project for the caller. Lives outside /threads/ now because it spans
     # both resources.
-    path("cleanup/non-starred/", views.BulkDeleteNonStarredView.as_view()),
+    path("cleanup/non-starred/", chat_views.BulkDeleteNonStarredView.as_view()),
     # Connections
     path("connect/", ConnectView.as_view(), name="connect"),
     path("connect/file/", FileConnectView.as_view(), name="connect_file"),
@@ -73,9 +79,9 @@ urlpatterns = [
         name="connection_refresh",
     ),
     # Token usage
-    path("usage/", views.UsageView.as_view(), name="usage"),
+    path("usage/", chat_views.UsageView.as_view(), name="usage"),
     # Chat search (full-text across SQL chats + schema projects)
-    path("search/", views.ChatSearchView.as_view(), name="chat_search"),
+    path("search/", chat_views.ChatSearchView.as_view(), name="chat_search"),
     # Long-term memory (user-facing CRUD over what the agents remember)
     path("memories/", memory_views.MemoryListCreateView.as_view(), name="memories"),
     path(
