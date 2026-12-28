@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
-from . import auth_views, chat_views, memory_views
+from . import auth_views, chat_views, memory_views, model_views
 from .connection_views import (
     ConnectionDetailView,
     ConnectionListView,
@@ -80,6 +80,7 @@ urlpatterns = [
     ),
     # Token usage
     path("usage/", chat_views.UsageView.as_view(), name="usage"),
+    path("models/", model_views.ModelListView.as_view(), name="models"),
     # Chat search (full-text across SQL chats + schema projects)
     path("search/", chat_views.ChatSearchView.as_view(), name="chat_search"),
     # Long-term memory (user-facing CRUD over what the agents remember)

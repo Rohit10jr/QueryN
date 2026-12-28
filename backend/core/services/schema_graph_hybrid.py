@@ -32,7 +32,6 @@ from langchain_core.messages import (
     SystemMessage,
 )
 from langchain_core.messages.utils import count_tokens_approximately
-from langchain_groq import ChatGroq
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -41,7 +40,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 from typing_extensions import Annotated, TypedDict
 
-from core.model_config import AGENT_MODELS, DEFAULT_AGENT_MODEL, SUMMARIZE_MODEL
+from core.services import llm
 from core.services import memory as ltm
 
 # Reuse the IR + validators from the agentic graph so the produced artifact
@@ -57,31 +56,13 @@ from core.services.schema_graph import (
 logger = logging.getLogger(__name__)
 
 # ── Tunables ────────────────────────────────────────────────────────────────
-SUPPORTED_MODELS = AGENT_MODELS
-DEFAULT_MODEL = DEFAULT_AGENT_MODEL
-
 MAX_TOKENS_BEFORE_SUMMARY = 2500
 KEEP_RECENT_MESSAGES = 8
 
 DB_URI = settings.DB_URI
 
 
-def _groq(
-    model: str,
-    *,
-    max_tokens: int,
-    temperature: float = 0.1,
-    disable_streaming: bool = False,
-) -> ChatGroq:
-    return ChatGroq(
-        model=model,
-        temperature=temperature,
-        max_tokens=max_tokens,
-        timeout=60,
-        api_key=settings.GROQ_API_KEY,
-        max_retries=3,
-        disable_streaming=disable_streaming,
-    )
+_MODEL_PARAMS = {"temperature": 0.1, "timeout": 60, "max_retries": 3}
 
 
 # ── Runtime context + graph state ───────────────────────────────────────────
@@ -116,31 +97,34 @@ class RouterDecision(BaseModel):
     )
 
 
-# ── Multi-model bundles ─────────────────────────────────────────────────────
-def _build_bundle(model: str) -> dict:
-    # Tool-calling / structured-output paths disable streaming to dodge Groq's
-    # streaming-tool-call JSON-parse bug. The `respond` LLM has no tools, so it
-    # can stream text tokens normally.
+# ── Models ──────────────────────────────────────────────────────────────────
+# Built once per model reference and reused.
+def _bundle_for(model_ref: str) -> dict:
+    # Structured-output models disable streaming: with large JSON arguments
+    # the streaming path of some providers fails to parse the tool call. The
+    # `respond` model has no tools, so it streams text tokens normally.
+    def structured(name: str, schema, max_tokens: int):
+        return llm.chat_model(
+            model_ref,
+            variant=f"hybrid-{name}",
+            derive=lambda model: model.with_structured_output(schema),
+            max_tokens=max_tokens,
+            disable_streaming=True,
+            **_MODEL_PARAMS,
+        )
+
     return {
-        "router": _groq(model, max_tokens=200, disable_streaming=True).with_structured_output(
-            RouterDecision
-        ),
-        "schema": _groq(model, max_tokens=2500, disable_streaming=True).with_structured_output(
-            DatabaseSchema
-        ),
-        "sql": _groq(model, max_tokens=4096, disable_streaming=True).with_structured_output(
-            SQLGeneration
-        ),
-        "respond": _groq(model, max_tokens=600),  # plain text, streamable
+        "router": structured("router", RouterDecision, 200),
+        "schema": structured("schema", DatabaseSchema, 2500),
+        "sql": structured("sql", SQLGeneration, 4096),
+        "respond": llm.chat_model(model_ref, max_tokens=600, **_MODEL_PARAMS),
     }
 
 
-BUNDLES: dict[str, dict] = {m: _build_bundle(m) for m in SUPPORTED_MODELS}
-_summarizer_llm = _groq(SUMMARIZE_MODEL, max_tokens=700, temperature=0.0)
-
-
-def _bundle_for(model: str) -> dict:
-    return BUNDLES.get(model) or BUNDLES[DEFAULT_MODEL]
+def _summarizer_llm():
+    return llm.background_model(
+        "summary", temperature=0.0, max_tokens=700, timeout=60, max_retries=3
+    )
 
 
 # ── Prompts ─────────────────────────────────────────────────────────────────
@@ -247,7 +231,7 @@ def summarize_conversation(state: SchemaState) -> dict:
         f"NEW MESSAGES:\n{_render_messages(older)}"
     )
     try:
-        new_summary = str(_summarizer_llm.invoke(prompt).content)
+        new_summary = str(_summarizer_llm().invoke(prompt).content)
     except Exception:
         logger.exception("Hybrid schema agent summarization failed")
         return {}

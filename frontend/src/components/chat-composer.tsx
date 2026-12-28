@@ -3,9 +3,10 @@ import { ArrowUp, Square } from 'lucide-react';
 import type { AgentType } from '@/components/agent-picker';
 import { Button } from '@/components/ui/button';
 import { ConnectionPicker } from '@/components/connection-picker';
-import { ModelPicker, getInitialModel, persistModel } from '@/components/model-picker';
+import { ModelPicker, getStoredModel, persistModel, pickModel } from '@/components/model-picker';
 import { AgentPicker, getInitialAgent, persistAgent  } from '@/components/agent-picker';
 import { cn } from '@/lib/utils';
+import { useModelsQuery } from '@/queries/use-models-query';
 
 export interface ChatComposerSendOpts {
 	connectionId?: string;
@@ -37,13 +38,19 @@ export function ChatComposer({
 	const [value, setValue] = useState('');
 	const [connectionId, setConnectionId] = useState<string | undefined>();
 	// Persisted picks — survive navigations + reloads.
-	const [model, setModelState] = useState<string>(() => getInitialModel());
+	const [storedModel, setStoredModel] = useState<string | null>(() => getStoredModel());
+	const modelsQuery = useModelsQuery();
+	const models = modelsQuery.data?.models ?? [];
+	const defaultModel = modelsQuery.data?.default ?? null;
+	// The saved pick only counts while an admin still has that model enabled.
+	const model = pickModel(models, defaultModel, storedModel);
+	const noModelSetUp = modelsQuery.isSuccess && models.length === 0;
 	const [agent, setAgentState] = useState<AgentType>(() =>
 		showAgentPicker ? getInitialAgent() : 'sql',
 	);
 
 	const setModel = (next: string) => {
-		setModelState(next);
+		setStoredModel(next);
 		persistModel(next);
 	};
 	const setAgent = (next: AgentType) => {
@@ -65,11 +72,11 @@ export function ChatComposer({
 	const connectionRequired = connectionPickerVisible;
 
 	const canSubmit =
-		!!value.trim() && !isStreaming && (!connectionRequired || !!connectionId);
+		!!value.trim() && !isStreaming && !!model && (!connectionRequired || !!connectionId);
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!canSubmit) return;
+		if (!canSubmit || !model) return;
 		const toSend = value;
 		setValue('');
 		onSend(toSend, { connectionId, model, agent });
@@ -121,7 +128,15 @@ export function ChatComposer({
 							disabled={isStreaming}
 						/>
 					)}
-					<ModelPicker value={model} onChange={setModel} disabled={isStreaming} />
+					<ModelPicker
+						models={models}
+						defaultId={defaultModel}
+						value={model}
+						onChange={setModel}
+						disabled={isStreaming}
+						loading={modelsQuery.isPending}
+						failed={modelsQuery.isError}
+					/>
 					<div className='flex-1' />
 					{isStreaming ? (
 						<Button
@@ -139,6 +154,23 @@ export function ChatComposer({
 						</Button>
 					)}
 				</div>
+				{modelsQuery.isError && (
+					<p className='px-3 pb-2 text-xs text-amber-600'>
+						The list of models could not be loaded.{' '}
+						<button
+							type='button'
+							className='underline'
+							onClick={() => modelsQuery.refetch()}
+						>
+							Try again
+						</button>
+					</p>
+				)}
+				{noModelSetUp && (
+					<p className='px-3 pb-2 text-xs text-amber-600'>
+						No model is set up yet. An admin needs to enable one in Settings, under Models.
+					</p>
+				)}
 			</div>
 		</form>
 	);

@@ -77,7 +77,7 @@ interface StreamArgs {
 	threadId?: string;          // omit for new chat
 	connectionId?: string;       // required when threadId is omitted
 	secureData?: boolean;
-	model?: string;              // Groq model id (sql_agent.SUPPORTED_MODELS)
+	model?: string;              // Model id from GET /api/models/
 	signal?: AbortSignal;
 	onEvent: (event: AgentEvent) => void;
 }
@@ -85,7 +85,7 @@ interface StreamArgs {
 interface SchemaStreamArgs {
 	query: string;
 	slug?: string;               // omit to start a new schema project
-	model?: string;              // Groq model id (schema_agent.SUPPORTED_MODELS)
+	model?: string;              // Model id from GET /api/models/
 	signal?: AbortSignal;
 	onEvent: (event: SchemaAgentEvent) => void;
 }

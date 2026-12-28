@@ -19,6 +19,8 @@ export const SHOTS = [
 	'connections--user',
 	'connection-edit-dialog--user',
 	'connection-add-dialog--user',
+	'model-picker--user',
+	'model-none-set-up--user',
 	'connection-add-dialog-file--user',
 	'schema-project--user',
 	'schema-diagram--user',

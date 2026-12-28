@@ -22,7 +22,6 @@ from langchain_core.messages import (
 )
 from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.tools import tool
-from langchain_groq import ChatGroq
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -40,10 +39,9 @@ from typing_extensions import TypedDict
 from core.errors import classify_error
 
 # ── Local ──────────────────────────────────────────────────────────
-from core.model_config import AGENT_MODELS, DEFAULT_AGENT_MODEL, SUMMARIZE_MODEL
 from core.models import ChatSession, Connection, Result, TokenUsage
+from core.services import llm, run_registry
 from core.services import memory as ltm
-from core.services import run_registry
 from core.services.connection import ConnectionService
 from core.services.sql_prompt import build_system_prompt
 from core.services.sql_toolkit import (
@@ -58,7 +56,6 @@ from core.utils import generate_chat_title
 logger = logging.getLogger(__name__)
 
 DB_URI = settings.DB_URI
-GROQ_API_KEY = settings.GROQ_API_KEY
 
 
 # ── State & Context ────────────────────────────────────────────────
@@ -76,8 +73,7 @@ class UserContext:
     db: SQLDatabase
     connection: Connection
     secure_data: bool = False
-    # Model name (Groq model id) — picked by the user per-request.
-    # Pre-initialised LLMs are looked up by this key in LLMS_WITH_TOOLS.
+    # Model reference (`<provider>:<model id>`), resolved per request by the view.
     model: str = ""
     # Rows of the most recent successful query, kept by run_sql_query and used
     # by generate_chart to fill the Chart.js JSON.
@@ -214,27 +210,6 @@ def generate_chart(
 
 
 # ── LLM & Graph (compiled once, reused per request) ────────────────
-
-# Models exposed to users — pre-initialised at import time so requests don't
-# pay the cost of constructing ChatGroq + bind_tools every call. Add a model
-# here to expose it; remove and it disappears from the picker.
-SUPPORTED_MODELS = AGENT_MODELS
-DEFAULT_MODEL = DEFAULT_AGENT_MODEL
-
-
-def _build_llm(model_name: str) -> ChatGroq:
-    # max_tokens is reserved in full against Groq's per-minute token budget
-    # (prompt + max_tokens must fit the tier's TPM limit). Keep it to a
-    # realistic answer size, not a generous "just in case" ceiling.
-    return ChatGroq(
-        model=model_name,
-        temperature=0.1,
-        max_tokens=2500,
-        timeout=60,
-        api_key=GROQ_API_KEY,
-        max_retries=3,
-    )
-
 
 tools = [list_tables, get_table_schema, run_sql_query, generate_chart]
 
@@ -378,9 +353,21 @@ def _guardrail_refusal(messages: list[BaseMessage]) -> Optional[str]:
     return None
 
 
-LLMS_WITH_TOOLS: dict[str, Any] = {
-    name: _build_llm(name).bind_tools(tools) for name in SUPPORTED_MODELS
-}
+def _llm_with_tools(model_ref: str):
+    """The chat model for a model reference, with the agent's tools bound.
+
+    Built once per model and reused. max_tokens is kept to a realistic answer
+    size: some providers reserve it in full against a per-minute token budget.
+    """
+    return llm.chat_model(
+        model_ref,
+        variant="sql-agent-tools",
+        derive=lambda model: model.bind_tools(tools),
+        temperature=0.1,
+        max_tokens=2500,
+        timeout=60,
+        max_retries=3,
+    )
 
 
 def call_model(state: SQLAgentState, runtime: Runtime[UserContext]) -> dict:
@@ -396,10 +383,7 @@ def call_model(state: SQLAgentState, runtime: Runtime[UserContext]) -> dict:
 
     connection = runtime.context.connection
     dialect = connection.dialect or connection.type
-    model_name = runtime.context.model or DEFAULT_MODEL
-
-    # Fall back to default if the user passed an unknown / unsupported model.
-    llm_with_tools = LLMS_WITH_TOOLS.get(model_name) or LLMS_WITH_TOOLS[DEFAULT_MODEL]
+    llm_with_tools = _llm_with_tools(runtime.context.model)
 
     # Build a fresh system prompt every call: base + rolling summary + recalled
     # long-term memories. Never persisted in `messages` — rebuilt from state
@@ -429,14 +413,11 @@ def should_continue(state: SQLAgentState) -> str:
 _MAX_TOKENS_BEFORE_SUMMARY = 3000
 _KEEP_RECENT_MESSAGES = 8
 
-_summarizer_llm = ChatGroq(
-    model=SUMMARIZE_MODEL,
-    temperature=0.0,
-    max_tokens=512,
-    timeout=60,
-    api_key=GROQ_API_KEY,
-    max_retries=3,
-)
+
+def _summarizer_llm():
+    return llm.background_model(
+        "summary", temperature=0.0, max_tokens=512, timeout=60, max_retries=3
+    )
 
 
 def _latest_user_text(messages: list[BaseMessage]) -> str:
@@ -481,7 +462,7 @@ def summarize_conversation(state: SQLAgentState) -> dict:
         f"NEW MESSAGES:\n{_render_messages(older)}"
     )
     try:
-        new_summary = str(_summarizer_llm.invoke(prompt).content)
+        new_summary = str(_summarizer_llm().invoke(prompt).content)
     except Exception:
         logger.exception("SQL agent summarization failed")
         return {}
@@ -580,9 +561,11 @@ class SqlAgent(APIView):
         thread_id = request.data.get("thread_id")
         connection_id = request.data.get("connection_id")
         secure_data = request.data.get("secure_data", False)
-        # Model defaults to DEFAULT_MODEL when omitted or unsupported.
-        requested_model = request.data.get("model") or DEFAULT_MODEL
-        model = requested_model if requested_model in LLMS_WITH_TOOLS else DEFAULT_MODEL
+        # A model that is not enabled falls back to the default chat model.
+        try:
+            model = llm.resolve_chat_ref(request.data.get("model"))
+        except llm.ModelsNotConfigured as e:
+            return Response({"error": str(e)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         if not query:
             return Response({"error": "query is required"}, status=status.HTTP_400_BAD_REQUEST)

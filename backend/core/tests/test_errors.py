@@ -6,6 +6,8 @@ to stable, frontend-visible codes with the expected retry semantics.
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from core.errors import ErrorInfo, classify_error
 
 
@@ -82,3 +84,66 @@ def test_error_info_to_sse_includes_run_id_and_node() -> None:
         "run_id": "abc123",
         "node": "agent",
     }
+
+
+# ── Providers other than Groq ───────────────────────────────────────
+# Each SDK has its own exception classes; they are classified by HTTP status
+# and class name. These stand-ins have the module and shape of the real ones.
+
+
+def provider_error(module: str, name: str, *, status=None, text="boom", attr="status_code"):
+    cls = type(name, (Exception,), {"__module__": module})
+    error = cls(text)
+    if status is not None:
+        setattr(error, attr, status)
+    return error
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "retryable"),
+    [
+        (provider_error("openai", "RateLimitError", status=429), "RATE_LIMIT", True),
+        (provider_error("anthropic", "RateLimitError", status=429), "RATE_LIMIT", True),
+        (
+            provider_error(
+                "google.api_core.exceptions", "ResourceExhausted", status=429, attr="code"
+            ),
+            "RATE_LIMIT",
+            True,
+        ),
+        (provider_error("openai", "AuthenticationError", status=401), "AUTH", False),
+        (provider_error("anthropic", "PermissionDeniedError", status=403), "AUTH", False),
+        (provider_error("openai", "APITimeoutError"), "PROVIDER_TIMEOUT", True),
+        (provider_error("anthropic", "APIConnectionError"), "PROVIDER_NETWORK", True),
+        (provider_error("openai", "BadRequestError", status=400), "BAD_REQUEST", False),
+        (
+            provider_error("openai", "BadRequestError", status=400, text="maximum context length"),
+            "CONTEXT_OVERFLOW",
+            False,
+        ),
+        (provider_error("openai", "NotFoundError", status=404), "BAD_REQUEST", False),
+        (provider_error("anthropic", "InternalServerError", status=500), "PROVIDER_DOWN", True),
+        (provider_error("anthropic", "OverloadedError", status=529), "PROVIDER_DOWN", True),
+        (provider_error("mistralai.models", "SDKError", status=503), "PROVIDER_DOWN", True),
+    ],
+)
+def test_errors_from_other_providers_are_classified(error, code, retryable):
+    info = classify_error(error)
+
+    assert (info.code, info.retryable) == (code, retryable)
+
+
+def test_an_error_from_elsewhere_with_a_status_is_not_taken_for_a_provider_error():
+    info = classify_error(provider_error("some_library", "RateLimitError", status=429))
+
+    assert info.code == "INTERNAL"
+
+
+def test_a_missing_model_setup_is_reported_with_its_own_message():
+    from core.services.llm import ModelsNotConfigured
+
+    info = classify_error(ModelsNotConfigured())
+
+    assert info.code == "MODEL_NOT_SET_UP"
+    assert "No model is set up" in info.message
+    assert info.http_status == 503

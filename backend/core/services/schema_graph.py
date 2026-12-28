@@ -21,7 +21,6 @@ from django.conf import settings
 from langchain_core.messages import AnyMessage, HumanMessage, RemoveMessage, SystemMessage
 from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.tools import tool
-from langchain_groq import ChatGroq
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import START, StateGraph
 from langgraph.graph.message import add_messages
@@ -31,7 +30,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 from typing_extensions import Annotated, TypedDict
 
-from core.model_config import AGENT_MODELS, DEFAULT_AGENT_MODEL, SUMMARIZE_MODEL
+from core.services import llm
 from core.services import memory as ltm
 
 try:
@@ -43,8 +42,6 @@ logger = logging.getLogger(__name__)
 
 # ── Tunables ────────────────────────────────────────────────────────────────
 # Models the schema agent exposes — mirrors the frontend model picker.
-SUPPORTED_MODELS = AGENT_MODELS
-DEFAULT_MODEL = DEFAULT_AGENT_MODEL
 
 MAX_TOKENS_BEFORE_SUMMARY = 2500
 KEEP_RECENT_MESSAGES = 10
@@ -55,26 +52,10 @@ DEFAULT_DIALECT = "postgresql"
 DB_URI = settings.DB_URI
 
 
-def _groq(
-    model: str,
-    *,
-    max_tokens: int,
-    temperature: float = 0.1,
-    disable_streaming: bool = False,
-) -> ChatGroq:
-    # Groq's streaming + tool-calling path can raise "Failed to parse tool call
-    # arguments as JSON" on large/complex tool calls (the schema/SQL tools carry
-    # big JSON arguments). Tool-calling LLMs here disable streaming so Groq takes
-    # the robust non-streaming path instead.
-    return ChatGroq(
-        model=model,
-        temperature=temperature,
-        max_tokens=max_tokens,
-        timeout=60,
-        api_key=settings.GROQ_API_KEY,
-        max_retries=3,
-        disable_streaming=disable_streaming,
-    )
+# Tool-calling and structured-output models disable streaming: with large JSON
+# arguments (the schema and SQL tools carry them) the streaming path of some
+# providers raises "Failed to parse tool call arguments as JSON".
+_MODEL_PARAMS = {"temperature": 0.1, "timeout": 60, "max_retries": 3}
 
 
 # ── Runtime context + graph state ───────────────────────────────────────────
@@ -137,29 +118,32 @@ class SQLGeneration(BaseModel):
     answer: str = Field(description="Concise explanation of generated SQL")
 
 
-# ── Multi-model bundles ─────────────────────────────────────────────────────
-# Pre-built per supported model. The agent picks its tool-bound LLM and the
-# tools pick their structured generators by the request's chosen model.
-def _build_bundle(model: str) -> dict:
-    # Structured output is itself a forced tool call → disable streaming.
-    # max_tokens is reserved in full against Groq's per-minute token budget
-    # (prompt + max_tokens must fit the tier's TPM limit), so keep it modest.
+# ── Models ──────────────────────────────────────────────────────────────────
+# Built once per model reference and reused. The agent picks its tool-bound
+# model, and the tools their structured generators, by the request's model.
+# max_tokens is kept modest: some providers reserve it in full against a
+# per-minute token budget.
+def _generators_for(model_ref: str) -> dict:
+    def structured(name: str, schema, max_tokens: int):
+        return llm.chat_model(
+            model_ref,
+            variant=f"schema-agent-{name}",
+            derive=lambda model: model.with_structured_output(schema),
+            max_tokens=max_tokens,
+            disable_streaming=True,
+            **_MODEL_PARAMS,
+        )
+
     return {
-        "schema": _groq(model, max_tokens=2500, disable_streaming=True).with_structured_output(
-            DatabaseSchema
-        ),
-        "sql": _groq(model, max_tokens=2000, disable_streaming=True).with_structured_output(
-            SQLGeneration
-        ),
+        "schema": structured("schema", DatabaseSchema, 2500),
+        "sql": structured("sql", SQLGeneration, 2000),
     }
 
 
-SCHEMA_GENERATORS: dict[str, dict] = {m: _build_bundle(m) for m in SUPPORTED_MODELS}
-_summarizer_llm = _groq(SUMMARIZE_MODEL, max_tokens=1000, temperature=0.0)
-
-
-def _generators_for(model: str) -> dict:
-    return SCHEMA_GENERATORS.get(model) or SCHEMA_GENERATORS[DEFAULT_MODEL]
+def _summarizer_llm():
+    return llm.background_model(
+        "summary", temperature=0.0, max_tokens=1000, timeout=60, max_retries=3
+    )
 
 
 # ── Validation helpers ──────────────────────────────────────────────────────
@@ -449,13 +433,20 @@ def validate_sql(sql: str, seed_data: str = "", dialect: str = DEFAULT_DIALECT) 
 
 
 TOOLS = [generate_schema, validate_schema_json, generate_sql, validate_sql]
-# Agent LLMs always have tools bound → disable streaming to dodge Groq's
-# streaming tool-call JSON-parse bug. The agent's final text answer therefore
-# arrives whole (at the `done` event) rather than token-by-token.
-AGENT_LLMS: dict[str, Any] = {
-    model: _groq(model, max_tokens=2000, disable_streaming=True).bind_tools(TOOLS)
-    for model in SUPPORTED_MODELS
-}
+
+
+# The agent model always has tools bound, so streaming is disabled (see
+# _MODEL_PARAMS). Its final text answer therefore arrives whole, at the `done`
+# event, rather than token by token.
+def _agent_llm(model_ref: str):
+    return llm.chat_model(
+        model_ref,
+        variant="schema-agent-tools",
+        derive=lambda model: model.bind_tools(TOOLS),
+        max_tokens=2000,
+        disable_streaming=True,
+        **_MODEL_PARAMS,
+    )
 
 
 # ── Graph nodes ─────────────────────────────────────────────────────────────
@@ -533,7 +524,7 @@ def summarize_conversation(state: SchemaGraphState) -> dict:
         f"NEW MESSAGES:\n{_render_messages(older)}"
     )
     try:
-        new_summary = str(_summarizer_llm.invoke(prompt).content)
+        new_summary = str(_summarizer_llm().invoke(prompt).content)
     except Exception:
         logger.exception("Schema agent summarization failed")
         return {}
@@ -553,7 +544,7 @@ def recall_memories(state: SchemaGraphState, runtime: Runtime[SchemaContext]) ->
 
 def call_agent(state: SchemaGraphState, runtime: Runtime[SchemaContext]) -> dict:
     """The conversational agent — picks its tool-bound LLM by the chosen model."""
-    llm = AGENT_LLMS.get(runtime.context.model) or AGENT_LLMS[DEFAULT_MODEL]
+    agent_llm = _agent_llm(runtime.context.model)
 
     system = SYSTEM_PROMPT
     if state.get("summary"):
@@ -561,7 +552,7 @@ def call_agent(state: SchemaGraphState, runtime: Runtime[SchemaContext]) -> dict
     if state.get("recalled"):
         system += f"\n\n## What you remember about this user\n{state['recalled']}"
 
-    response = llm.invoke([SystemMessage(content=system), *state["messages"]])
+    response = agent_llm.invoke([SystemMessage(content=system), *state["messages"]])
     return {"messages": [response]}
 
 

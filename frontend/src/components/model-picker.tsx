@@ -1,4 +1,5 @@
 import { Sparkles, Check, ChevronDown } from 'lucide-react';
+import type { ChatModel } from '@/queries/use-models-query';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -7,39 +8,22 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
-// The models a user can pick. Must list the same ids, in the same order, as
-// AGENT_MODELS in backend/core/model_config.py; a backend test checks this.
-export interface ModelOption {
-	id: string;
-	label: string;
-	hint?: string;
-}
-
-export const MODELS: ModelOption[] = [
-	{ id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', hint: 'OpenAI · default' },
-	{ id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B', hint: 'Alibaba' },
-];
-
-export const DEFAULT_MODEL_ID = MODELS[0].id;
+// The models a user can pick come from GET /api/models/: an admin enables
+// them, and nothing here names one.
 
 // ── localStorage persistence ──────────────────────────────────────────
 // Model choice is treated as a personal preference (like ChatGPT's model
-// switcher), so it persists across navigations and reloads. Validates against
-// the known list before restoring — guards against stale ids if a model is
-// removed from MODELS.
+// switcher), so it persists across navigations and reloads.
 
 const MODEL_STORAGE_KEY = 'chat.model';
 
-export function getInitialModel(): string {
+export function getStoredModel(): string | null {
 	try {
-		const stored = localStorage.getItem(MODEL_STORAGE_KEY);
-		if (stored && MODELS.some((m) => m.id === stored)) {
-			return stored;
-		}
+		return localStorage.getItem(MODEL_STORAGE_KEY);
 	} catch {
-		// localStorage unavailable (private mode, etc.) — fall through to default.
+		// localStorage unavailable (private mode, etc.).
+		return null;
 	}
-	return DEFAULT_MODEL_ID;
 }
 
 export function persistModel(modelId: string): void {
@@ -50,20 +34,71 @@ export function persistModel(modelId: string): void {
 	}
 }
 
-interface ModelPickerProps {
-	value: string;
-	onChange: (modelId: string) => void;
-	disabled?: boolean;
+/**
+ * The model to use: the user's saved pick if it is still enabled, else the
+ * installation's default, else the first enabled model. Null when none is.
+ */
+export function pickModel(
+	models: ChatModel[],
+	defaultId: string | null,
+	stored: string | null,
+): string | null {
+	const ids = models.map((m) => m.id);
+	if (stored && ids.includes(stored)) return stored;
+	// A pick saved before ids carried the provider is the bare model id.
+	const legacy = stored ? models.find((m) => m.model === stored) : undefined;
+	if (legacy) return legacy.id;
+	if (defaultId && ids.includes(defaultId)) return defaultId;
+	return ids[0] ?? null;
 }
 
-export function ModelPicker({ value, onChange, disabled }: ModelPickerProps) {
-	const selected = MODELS.find((m) => m.id === value) ?? MODELS[0];
+function formatTokens(count: number): string {
+	if (count >= 1_000_000) return `${+(count / 1_000_000).toFixed(1)}M`;
+	if (count >= 1_000) return `${Math.round(count / 1_000)}K`;
+	return String(count);
+}
+
+function hintFor(model: ChatModel, isDefault: boolean): string {
+	const parts = [model.provider_label];
+	if (model.context_window) parts.push(`${formatTokens(model.context_window)} context`);
+	if (isDefault) parts.push('default');
+	return parts.join(' · ');
+}
+
+interface ModelPickerProps {
+	models: ChatModel[];
+	/** The installation's default model, marked in the list. */
+	defaultId: string | null;
+	value: string | null;
+	onChange: (modelId: string) => void;
+	disabled?: boolean;
+	/** True while the list is being fetched. */
+	loading?: boolean;
+	/** True when the list could not be fetched. */
+	failed?: boolean;
+}
+
+export function ModelPicker({
+	models,
+	defaultId,
+	value,
+	onChange,
+	disabled,
+	loading,
+	failed,
+}: ModelPickerProps) {
+	const selected = models.find((m) => m.id === value);
+	const empty = models.length === 0;
+	const label =
+		selected?.name ??
+		(loading ? 'Loading models…' : failed ? 'Models unavailable' : 'No model set up');
 
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger asChild disabled={disabled}>
+			<DropdownMenuTrigger asChild disabled={disabled || empty}>
 				<button
 					type='button'
+					aria-label='Model'
 					className={cn(
 						'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium',
 						'border border-border bg-background hover:bg-sidebar-accent transition-colors',
@@ -71,13 +106,13 @@ export function ModelPicker({ value, onChange, disabled }: ModelPickerProps) {
 					)}
 				>
 					<Sparkles className='size-3.5 shrink-0' />
-					<span className='truncate max-w-[140px]'>{selected.label}</span>
+					<span className='truncate max-w-[140px]'>{label}</span>
 					<ChevronDown className='size-3 opacity-60' />
 				</button>
 			</DropdownMenuTrigger>
 
 			<DropdownMenuContent align='start' className='min-w-[260px]'>
-				{MODELS.map((m) => (
+				{models.map((m) => (
 					<DropdownMenuItem
 						key={m.id}
 						onSelect={() => onChange(m.id)}
@@ -85,10 +120,10 @@ export function ModelPicker({ value, onChange, disabled }: ModelPickerProps) {
 					>
 						<Sparkles className='size-4 shrink-0 text-muted-foreground' />
 						<div className='flex-1 min-w-0'>
-							<div className='font-medium truncate'>{m.label}</div>
-							{m.hint && (
-								<div className='text-[10px] text-muted-foreground'>{m.hint}</div>
-							)}
+							<div className='font-medium truncate'>{m.name}</div>
+							<div className='text-[10px] text-muted-foreground'>
+								{hintFor(m, m.id === defaultId)}
+							</div>
 						</div>
 						{m.id === value && <Check className='size-4 shrink-0' />}
 					</DropdownMenuItem>

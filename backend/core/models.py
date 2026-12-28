@@ -6,10 +6,10 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
-from .fields import EncryptedDSNField, dsn_fingerprint
+from .fields import EncryptedDSNField, EncryptedTextField, dsn_fingerprint
 from .utils import generate_project_title
 
 logger = logging.getLogger(__name__)
@@ -311,3 +311,93 @@ class SchemaProject(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.slug})"
+
+
+class ModelProvider(models.Model):
+    """A model provider the admin has set up, with the models it offers.
+
+    `available_models` is the list fetched from the provider (or typed by the admin):
+    `[{"id", "name", "context_window", "max_output_tokens", "enabled"}]`.
+    Only entries with `enabled` true can be used.
+    """
+
+    # The name LangChain knows the provider by, e.g. "groq" (core/services/llm.py).
+    provider = models.CharField(max_length=40, unique=True)
+    # Empty when the key comes from the provider's environment variable.
+    api_key = EncryptedTextField(blank=True, default="")
+    available_models = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.provider
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        _forget_model_settings()
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        _forget_model_settings()
+        return result
+
+
+class ModelSettings(models.Model):
+    """The installation's default models. There is one row.
+
+    Each value is a model reference, `<provider>:<model id>`, or empty.
+    An empty background model means "use the chat model".
+    """
+
+    SINGLETON_PK = 1
+
+    class BackgroundMode(models.TextChoices):
+        SINGLE = "single", "One model for every background job"
+        PER_JOB = "per_job", "A model for each background job"
+
+    # What a new chat starts on, and what a request without a model runs on.
+    chat_model = models.CharField(max_length=200, blank=True, default="")
+    background_mode = models.CharField(
+        max_length=10, choices=BackgroundMode.choices, default=BackgroundMode.SINGLE
+    )
+    background_model = models.CharField(max_length=200, blank=True, default="")
+    title_model = models.CharField(max_length=200, blank=True, default="")
+    summary_model = models.CharField(max_length=200, blank=True, default="")
+    memory_model = models.CharField(max_length=200, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "model settings"
+
+    def __str__(self):
+        return "Model settings"
+
+    @classmethod
+    def load(cls) -> "ModelSettings":
+        row, _created = cls.objects.get_or_create(pk=cls.SINGLETON_PK)
+        return row
+
+    def background_ref(self, job: str) -> str:
+        """The model chosen for a background job, or "" when none is."""
+        if self.background_mode == self.BackgroundMode.PER_JOB:
+            return getattr(self, f"{job}_model", "") or ""
+        return self.background_model or ""
+
+    def save(self, *args, **kwargs):
+        self.pk = self.SINGLETON_PK
+        super().save(*args, **kwargs)
+        _forget_model_settings()
+
+
+def _forget_model_settings() -> None:
+    """Drop what core.services.llm has cached about the model settings.
+
+    Cleared now, so this thread sees its own change, and again once the
+    change is committed: between the two, another thread could read the old
+    rows back into the cache.
+    """
+    # Imported here: core.services.llm reads these models.
+    from core.services.llm import clear_cache
+
+    clear_cache()
+    transaction.on_commit(clear_cache)

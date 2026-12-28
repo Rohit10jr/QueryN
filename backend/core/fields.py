@@ -111,3 +111,11 @@ class EncryptedDSNField(models.TextField):
     def get_prep_value(self, value):
         value = super().get_prep_value(value)
         return value if value is None else encrypt_dsn(value)
+
+
+class EncryptedTextField(EncryptedDSNField):
+    """Any other secret kept the same way, such as a model provider's API key.
+
+    It shares the key and the rules of `EncryptedDSNField`: encrypted when
+    `DSN_ENCRYPTION_KEY` is set, plain text until then.
+    """

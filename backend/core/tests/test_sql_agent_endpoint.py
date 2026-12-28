@@ -15,6 +15,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 
+from conftest import TEST_DEFAULT_MODEL, TEST_MODELS, TEST_OTHER_MODEL
 from core import sql_agent as view_module
 from core.models import ChatSession, Connection, Result, TokenUsage
 from core.services import run_registry
@@ -263,11 +264,26 @@ def test_an_unknown_model_falls_back_to_the_default(authed_client, connection, m
     graph = use(monkeypatch, FakeGraph())
 
     events_of(ask(authed_client, connection, model="not-a-real-model"))
-    assert graph.context.model == view_module.DEFAULT_MODEL
+    assert graph.context.model == TEST_DEFAULT_MODEL
 
-    chosen = view_module.SUPPORTED_MODELS[-1]
-    events_of(ask(authed_client, connection, model=chosen))
-    assert graph.context.model == chosen
+    events_of(ask(authed_client, connection, model=TEST_OTHER_MODEL))
+    assert graph.context.model == TEST_OTHER_MODEL
+
+    # A client from before model references sends the bare model id.
+    events_of(ask(authed_client, connection, model=TEST_MODELS[1]))
+    assert graph.context.model == TEST_OTHER_MODEL
+
+
+@pytest.mark.django_db
+@pytest.mark.no_models
+def test_a_request_is_refused_when_no_model_is_set_up(authed_client, connection, monkeypatch):
+    graph = use(monkeypatch, FakeGraph())
+
+    response = ask(authed_client, connection)
+
+    assert response.status_code == 503
+    assert "No model is set up" in response.json()["error"]
+    assert graph.context is None  # the agent never started
 
 
 @pytest.mark.django_db
