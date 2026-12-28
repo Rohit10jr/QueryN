@@ -239,6 +239,40 @@ def test_changing_the_key_rebuilds_the_model(factory):
     assert factory.call_args.kwargs["api_key"] == "new-key"  # pragma: allowlist secret
 
 
+def test_the_key_is_not_kept_in_the_cache_or_shown_when_logged(factory):
+    llm.chat_model(TEST_DEFAULT_MODEL)
+
+    assert "test-key" not in repr(list(llm._built))
+    assert "test-key" not in repr(llm._current())
+
+
+def test_a_read_that_started_before_a_change_is_not_kept(mocker):
+    """Otherwise a thread could put the old settings back after they changed."""
+    real_read = llm._read_snapshot
+
+    def read_then_change():
+        stale = real_read()
+        ModelSettings.objects.update(chat_model=TEST_OTHER_MODEL)
+        llm.clear_cache()  # the settings change while the read is in flight
+        return stale
+
+    mocker.patch("core.services.llm._read_snapshot", side_effect=read_then_change)
+    llm._current()
+    mocker.stopall()
+
+    assert llm.default_chat_ref() == TEST_OTHER_MODEL
+
+
+def test_saving_settings_takes_effect_at_once():
+    assert llm.default_chat_ref() == TEST_DEFAULT_MODEL  # now cached
+
+    settings = ModelSettings.load()
+    settings.chat_model = TEST_OTHER_MODEL
+    settings.save()
+
+    assert llm.default_chat_ref() == TEST_OTHER_MODEL
+
+
 def test_a_provider_that_is_not_installed_cannot_be_used(factory):
     with pytest.raises(llm.ModelsNotConfigured, match="not available"):
         llm.chat_model("made-up-provider:model")
@@ -281,6 +315,29 @@ def test_each_agent_builds_its_models_from_the_request(factory):
     schema_graph_hybrid._bundle_for(TEST_OTHER_MODEL)
 
     assert {call.args for call in factory.call_args_list} == {(TEST_MODELS[1],)}
+    for call in factory.call_args_list:
+        # Every agent model has a timeout, retries and a bounded answer size.
+        assert call.kwargs["timeout"] == 60
+        assert call.kwargs["max_retries"] == 3
+        assert call.kwargs["temperature"] == 0.1
+        assert 0 < call.kwargs["max_tokens"] <= 4096
+
+
+def test_models_that_call_tools_or_return_structures_do_not_stream(factory):
+    """Streaming a large tool call fails to parse with some providers."""
+    from core.services import schema_graph, schema_graph_hybrid
+
+    schema_graph._agent_llm(TEST_DEFAULT_MODEL)
+    schema_graph._generators_for(TEST_DEFAULT_MODEL)
+    assert all(call.kwargs.get("disable_streaming") is True for call in factory.call_args_list)
+
+    factory.reset_mock()
+    schema_graph_hybrid._bundle_for(TEST_DEFAULT_MODEL)
+    streaming = [
+        call for call in factory.call_args_list if not call.kwargs.get("disable_streaming")
+    ]
+    assert len(factory.call_args_list) == 4
+    assert len(streaming) == 1  # only the plain-text reply streams
 
 
 def test_every_summariser_uses_the_summary_model(factory):
@@ -310,9 +367,74 @@ def test_the_model_list_route_returns_models_and_default(authed_client):
 
     assert [model["id"] for model in body["models"]] == [TEST_DEFAULT_MODEL, TEST_OTHER_MODEL]
     assert body["default"] == TEST_DEFAULT_MODEL
-    assert "api_key" not in str(body) and "test-key" not in str(body)
+    assert set(body) == {"models", "default"}
+    for model in body["models"]:
+        assert set(model) == {
+            "id",
+            "model",
+            "name",
+            "provider",
+            "provider_label",
+            "context_window",
+            "max_output_tokens",
+        }
 
 
 @pytest.mark.no_models
 def test_the_model_list_route_is_empty_when_nothing_is_set_up(authed_client):
     assert authed_client.get("/api/models/").json() == {"models": [], "default": None}
+
+
+# ── Upgrading an installation ───────────────────────────────────────
+
+
+def _run_upgrade_step():
+    import importlib
+
+    from django.apps import apps
+
+    migration = importlib.import_module("core.migrations.0009_model_providers")
+    migration.keep_models_of_an_upgraded_installation(apps, None)
+    llm.clear_cache()
+    return migration
+
+
+@pytest.mark.no_models
+def test_a_new_installation_starts_with_nothing_set_up(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "key-from-env")
+
+    _run_upgrade_step()
+
+    assert not ModelProvider.objects.exists()
+
+
+@pytest.mark.no_models
+def test_an_upgraded_installation_keeps_the_models_it_was_using(monkeypatch, user):
+    monkeypatch.setenv("GROQ_API_KEY", "key-from-env")
+
+    migration = _run_upgrade_step()
+
+    row = ModelProvider.objects.get()
+    assert row.provider == "groq" and row.api_key == ""
+    assert [m["id"] for m in row.available_models] == migration.LEGACY_AGENT_MODELS
+    assert llm.default_chat_ref() == f"groq:{migration.LEGACY_AGENT_MODELS[0]}"
+    assert llm.background_ref("summary") == f"groq:{migration.LEGACY_SUMMARY_MODEL}"
+    assert llm.background_ref("title") == llm.default_chat_ref()
+
+
+@pytest.mark.no_models
+def test_the_upgrade_step_does_nothing_without_a_groq_key(monkeypatch, user):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    _run_upgrade_step()
+
+    assert not ModelProvider.objects.exists()
+
+
+def test_the_upgrade_step_leaves_an_existing_setup_alone(monkeypatch, user):
+    monkeypatch.setenv("GROQ_API_KEY", "key-from-env")
+
+    _run_upgrade_step()
+
+    assert ModelProvider.objects.get().api_key == "test-key"  # pragma: allowlist secret
+    assert llm.default_chat_ref() == TEST_DEFAULT_MODEL

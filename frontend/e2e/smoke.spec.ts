@@ -124,6 +124,31 @@ test.describe('signed in', () => {
 		await expect(page.getByRole('button', { name: 'Model' })).toHaveText(/test-model-large/);
 	});
 
+	test('a model saved under its old, bare id is still selected', async ({ page }) => {
+		await mockApi(page);
+		await page.addInitScript(() => localStorage.setItem('chat.model', 'test-model-small'));
+		await page.goto('/');
+
+		await expect(page.getByRole('button', { name: 'Model' })).toHaveText(/test-model-small/);
+	});
+
+	test('when the model list cannot be loaded the composer says so and offers a retry', async ({ page }) => {
+		await mockApi(page);
+		let fail = true;
+		await page.route('**/api/models/', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+				: route.fallback(),
+		);
+		await page.goto('/');
+
+		await expect(page.getByText('The list of models could not be loaded.')).toBeVisible({ timeout: 20_000 });
+		await expect(page.getByText('No model is set up yet.')).toBeHidden();
+		fail = false;
+		await page.getByRole('button', { name: 'Try again' }).click();
+		await expect(page.getByRole('button', { name: 'Model' })).toHaveText(/test-model-large/);
+	});
+
 	test('with no model set up the composer says so and cannot send', async ({ page }) => {
 		await mockApi(page);
 		await page.route('**/api/models/', (route) =>

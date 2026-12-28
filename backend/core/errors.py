@@ -103,6 +103,23 @@ def classify_error(e: BaseException) -> ErrorInfo:
                 http_status=502,
             )
 
+    # ── Other model providers (OpenAI, Anthropic, Google, Mistral, ...) ──
+    provider_error = _classify_provider_error(e)
+    if provider_error is not None:
+        return provider_error
+
+    # ── No model set up, or its key was removed ───────────────────────
+    from core.services.llm import ModelsNotConfigured
+
+    if isinstance(e, ModelsNotConfigured):
+        return ErrorInfo(
+            code="MODEL_NOT_SET_UP",
+            message=str(e),
+            retryable=False,
+            retry_after_seconds=None,
+            http_status=503,
+        )
+
     # ── LangGraph internal ────────────────────────────────────────────
     try:
         from langgraph.errors import GraphRecursionError, InvalidUpdateError
@@ -191,4 +208,76 @@ def _extract_retry_after(e: Any) -> Optional[float]:
             return float(headers["retry-after"])
     except Exception:
         return None
+    return None
+
+
+# The SDKs the installed providers raise errors from. Each has its own
+# exception classes, so they are told apart by HTTP status and class name
+# rather than by type.
+_PROVIDER_MODULES = {
+    "groq",
+    "openai",
+    "anthropic",
+    "mistralai",
+    "google",
+    "langchain_google_genai",
+    "langchain_mistralai",
+    "xai_sdk",
+}
+
+
+def _classify_provider_error(e: BaseException) -> ErrorInfo | None:
+    """Classify an error raised by any model provider's SDK, or None."""
+    if type(e).__module__.split(".")[0] not in _PROVIDER_MODULES:
+        return None
+
+    name = type(e).__name__.lower()
+    status = getattr(e, "status_code", None)
+    if not isinstance(status, int):
+        status = getattr(e, "code", None)
+    if not isinstance(status, int):
+        status = getattr(getattr(e, "response", None), "status_code", None)
+    if not isinstance(status, int):
+        status = None
+
+    def info(code: str, message: str, retryable: bool, http_status: int, retry_after=None):
+        return ErrorInfo(code, message, retryable, retry_after, http_status)
+
+    if status == 429 or "ratelimit" in name or "resourceexhausted" in name:
+        return info(
+            "RATE_LIMIT",
+            "The AI service is busy. Please retry shortly.",
+            True,
+            429,
+            _extract_retry_after(e),
+        )
+    if status in (401, 403) or "authentication" in name or "permissiondenied" in name:
+        return info("AUTH", "AI service authentication failed. Please contact support.", False, 500)
+    if "timeout" in name or status in (408, 504):
+        return info(
+            "PROVIDER_TIMEOUT",
+            "The AI service took too long to respond. Please retry.",
+            True,
+            504,
+        )
+    if "connection" in name:
+        return info("PROVIDER_NETWORK", "Couldn't reach the AI service. Please retry.", True, 503)
+    if status in (400, 413, 422) or "badrequest" in name or "invalidargument" in name:
+        text = str(e).lower()
+        if "context" in text or "tokens" in text or "too long" in text:
+            return info(
+                "CONTEXT_OVERFLOW", "This conversation is too long. Start a new chat.", False, 400
+            )
+        return info("BAD_REQUEST", "The AI service rejected the request.", False, 400)
+    if status == 404 or "notfound" in name:
+        return info(
+            "BAD_REQUEST",
+            "The AI service does not know this model. An admin should check the model settings.",
+            False,
+            400,
+        )
+    if (status is not None and status >= 500) or "internalserver" in name or "overloaded" in name:
+        return info(
+            "PROVIDER_DOWN", "The AI service had a temporary issue. Please retry.", True, 502
+        )
     return None

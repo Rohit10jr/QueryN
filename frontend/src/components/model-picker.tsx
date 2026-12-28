@@ -45,6 +45,9 @@ export function pickModel(
 ): string | null {
 	const ids = models.map((m) => m.id);
 	if (stored && ids.includes(stored)) return stored;
+	// A pick saved before ids carried the provider is the bare model id.
+	const legacy = stored ? models.find((m) => m.model === stored) : undefined;
+	if (legacy) return legacy.id;
 	if (defaultId && ids.includes(defaultId)) return defaultId;
 	return ids[0] ?? null;
 }
@@ -71,12 +74,24 @@ interface ModelPickerProps {
 	disabled?: boolean;
 	/** True while the list is being fetched. */
 	loading?: boolean;
+	/** True when the list could not be fetched. */
+	failed?: boolean;
 }
 
-export function ModelPicker({ models, defaultId, value, onChange, disabled, loading }: ModelPickerProps) {
+export function ModelPicker({
+	models,
+	defaultId,
+	value,
+	onChange,
+	disabled,
+	loading,
+	failed,
+}: ModelPickerProps) {
 	const selected = models.find((m) => m.id === value);
 	const empty = models.length === 0;
-	const label = selected?.name ?? (loading ? 'Loading models…' : 'No model set up');
+	const label =
+		selected?.name ??
+		(loading ? 'Loading models…' : failed ? 'Models unavailable' : 'No model set up');
 
 	return (
 		<DropdownMenu>

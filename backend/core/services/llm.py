@@ -20,13 +20,14 @@ environment variable.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import logging
 import os
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from langchain.chat_models import init_chat_model
@@ -118,7 +119,9 @@ def env_api_key(provider: str) -> str:
 
 @dataclass(frozen=True)
 class _Snapshot:
-    api_keys: dict[str, str]  # provider -> saved key ("" when it comes from the environment)
+    # provider -> saved key ("" when it comes from the environment). Kept out
+    # of repr so a logged snapshot never shows a key.
+    api_keys: dict[str, str] = field(repr=False)
     models: tuple[dict, ...]  # enabled models, in the admin's order
     chat_ref: str
     background: dict[str, str]  # job -> ref ("" when none is chosen)
@@ -128,14 +131,18 @@ _SNAPSHOT_SECONDS = 30
 _lock = threading.Lock()
 _snapshot: _Snapshot | None = None
 _snapshot_at = 0.0
+# Raised by clear_cache. A read that started before a clear belongs to an
+# older generation and is not kept, so it cannot put stale settings back.
+_generation = 0
 _built: dict[tuple, Any] = {}
 
 
 def clear_cache() -> None:
     """Forget what was read and built. Called whenever the settings change."""
-    global _snapshot
+    global _snapshot, _generation
     with _lock:
         _snapshot = None
+        _generation += 1
         _built.clear()
 
 
@@ -176,9 +183,11 @@ def _current() -> _Snapshot:
     with _lock:
         if _snapshot is not None and time.monotonic() - _snapshot_at < _SNAPSHOT_SECONDS:
             return _snapshot
+        generation = _generation
     fresh = _read_snapshot()
     with _lock:
-        _snapshot, _snapshot_at = fresh, time.monotonic()
+        if generation == _generation:
+            _snapshot, _snapshot_at = fresh, time.monotonic()
     return fresh
 
 
@@ -273,7 +282,10 @@ def chat_model(
     """
     provider, model = split_ref(ref)
     api_key = provider_api_key(provider)
-    cache_key = (ref, api_key, variant, tuple(sorted(params.items())))
+    # A fingerprint of the key, not the key: a new key builds a new model, and
+    # the key itself is not kept in the cache's keys.
+    key_fingerprint = hashlib.sha256(api_key.encode()).hexdigest()
+    cache_key = (ref, key_fingerprint, variant, tuple(sorted(params.items())))
     with _lock:
         cached = _built.get(cache_key)
     if cached is not None:

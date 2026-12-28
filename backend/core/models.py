@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from .fields import EncryptedDSNField, EncryptedTextField, dsn_fingerprint
@@ -390,7 +390,14 @@ class ModelSettings(models.Model):
 
 
 def _forget_model_settings() -> None:
+    """Drop what core.services.llm has cached about the model settings.
+
+    Cleared now, so this thread sees its own change, and again once the
+    change is committed: between the two, another thread could read the old
+    rows back into the cache.
+    """
     # Imported here: core.services.llm reads these models.
     from core.services.llm import clear_cache
 
     clear_cache()
+    transaction.on_commit(clear_cache)

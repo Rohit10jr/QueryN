@@ -135,6 +135,7 @@ export function ChatComposer({
 						onChange={setModel}
 						disabled={isStreaming}
 						loading={modelsQuery.isPending}
+						failed={modelsQuery.isError}
 					/>
 					<div className='flex-1' />
 					{isStreaming ? (
@@ -153,6 +154,18 @@ export function ChatComposer({
 						</Button>
 					)}
 				</div>
+				{modelsQuery.isError && (
+					<p className='px-3 pb-2 text-xs text-amber-600'>
+						The list of models could not be loaded.{' '}
+						<button
+							type='button'
+							className='underline'
+							onClick={() => modelsQuery.refetch()}
+						>
+							Try again
+						</button>
+					</p>
+				)}
 				{noModelSetUp && (
 					<p className='px-3 pb-2 text-xs text-amber-600'>
 						No model is set up yet. An admin needs to enable one in Settings, under Models.
