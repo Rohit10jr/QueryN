@@ -7,7 +7,6 @@ from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
 from core.model_config import TITLE_MODEL
-from core.models import ChatSession
 
 logger = logging.getLogger(__name__)
 
@@ -65,21 +64,6 @@ def generate_chat_title(messages_text: str) -> str:
     except Exception as e:
         logger.error(f"Title generation failed: {e}")
         return "New Chat"
-
-
-def generate_and_save_title(thread_id: str, messages_text: str) -> str:
-    """Generate a title and update the ChatSession in the database.
-
-    Args:
-        thread_id: The thread_id of the ChatSession to update.
-        messages_text: The conversation text to summarize.
-
-    Returns:
-        The generated title string.
-    """
-    title = generate_chat_title(messages_text)
-    ChatSession.objects.filter(thread_id=thread_id).update(title=title)
-    return title
 
 
 # ── Schema project titles ───────────────────────────────────────────
