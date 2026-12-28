@@ -6,6 +6,8 @@ import type {
 	AdminModel,
 	AdminProvider,
 	BackgroundMode,
+	EmbeddingChoice,
+	EmbeddingState,
 	EnabledModel,
 	ModelAdminState,
 	ModelDefaults,
@@ -27,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth-client';
 import { errorMessage, modelAdminApi } from '@/lib/model-admin';
 import { cn } from '@/lib/utils';
+import { MEMORIES_QUERY_KEY } from '@/queries/use-memories';
 import { MODELS_QUERY_KEY } from '@/queries/use-models-query';
 
 export const MODEL_ADMIN_QUERY_KEY = ['model-admin'] as const;
@@ -71,6 +74,8 @@ function useModelAdmin() {
 		onSuccess: (state) => {
 			queryClient.setQueryData(MODEL_ADMIN_QUERY_KEY, state);
 			queryClient.invalidateQueries({ queryKey: MODELS_QUERY_KEY });
+			// Turning memory on or off changes what the Memory page says.
+			queryClient.invalidateQueries({ queryKey: MEMORIES_QUERY_KEY });
 		},
 	});
 	// True while any change is on its way, not only the latest one, so two
@@ -170,6 +175,13 @@ function ModelAdmin() {
 			</SettingsCard>
 
 			<DefaultModels state={state} change={change} />
+
+			<MemoryEmbedding
+				// A saved choice starts the form again from what the server now holds.
+				key={`${state.embedding.provider}:${state.embedding.model}:${state.embedding.same_key}`}
+				embedding={state.embedding}
+				change={change}
+			/>
 		</>
 	);
 }
@@ -639,6 +651,244 @@ function DefaultModels({ state, change }: { state: ModelAdminState; change: Chan
 			</fieldset>
 
 			{error && <p className='text-sm text-destructive'>{error}</p>}
+		</SettingsCard>
+	);
+}
+
+// ── The embedding model behind memory ───────────────────────────────
+
+function MemoryEmbedding({ embedding, change }: { embedding: EmbeddingState; change: Change }) {
+	const [provider, setProvider] = useState(embedding.provider);
+	const [model, setModel] = useState(embedding.model);
+	const [sameKey, setSameKey] = useState(embedding.same_key);
+	const [apiKey, setApiKey] = useState('');
+	const [listed, setListed] = useState<{ id: string; name: string }[]>([]);
+	const [listing, setListing] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [saved, setSaved] = useState(false);
+
+	const chosen = embedding.providers.find((p) => p.provider === provider);
+	const canShareKey = chosen?.has_provider_key === true;
+	const useSameKey = sameKey && canShareKey;
+	// A key already saved for this provider is kept when none is typed.
+	const hasOwnKey = embedding.key_source === 'own' && embedding.provider === provider;
+	const hasKey = useSameKey || !!apiKey.trim() || hasOwnKey;
+	const choice: EmbeddingChoice = {
+		provider,
+		model: model.trim(),
+		same_key: useSameKey,
+		...(!useSameKey && apiKey.trim() ? { api_key: apiKey.trim() } : {}),
+	};
+
+	const pickProvider = (value: string) => {
+		setProvider(value);
+		setModel(value === embedding.provider ? embedding.model : '');
+		setListed([]);
+		setApiKey('');
+		setError(null);
+		setSaved(false);
+	};
+
+	const listModels = async () => {
+		setError(null);
+		setListing(true);
+		try {
+			const res = await modelAdminApi.listEmbeddingModels(choice);
+			setListed(res.models);
+			if (res.models.length === 0) setError('This key offers no embedding models.');
+		} catch (e) {
+			setError(errorMessage(e));
+		} finally {
+			setListing(false);
+		}
+	};
+
+	const save = async (next: EmbeddingChoice) => {
+		setError(null);
+		setSaved(false);
+		setSaving(true);
+		try {
+			await change.mutateAsync(() => modelAdminApi.saveEmbedding(next));
+			setApiKey('');
+			setSaved(true);
+		} catch (e) {
+			setError(errorMessage(e));
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	const submit = (event: React.FormEvent) => {
+		event.preventDefault();
+		save(choice);
+	};
+
+	const status = embedding.enabled
+		? `Memory is on, using ${embedding.model}.`
+		: embedding.provider
+			? 'Memory is off: the chosen provider has no API key.'
+			: 'Memory is off. Everything else works without it.';
+
+	return (
+		<SettingsCard
+			title='Memory'
+			titleSize='lg'
+			description='Long-term memory finds what to recall with an embedding model. Choose one to turn memory on.'
+		>
+			<p role='status' className={cn('text-sm', embedding.enabled ? 'text-foreground' : 'text-amber-600')}>
+				{status}
+			</p>
+			{embedding.locked_to && (
+				<p className='text-xs text-muted-foreground'>
+					Memories are stored with <span className='font-mono'>{embedding.locked_to}</span>. Another
+					model could not read them, so the model cannot be changed while memories exist.
+				</p>
+			)}
+
+			<form onSubmit={submit} className='flex flex-col gap-3'>
+				<div className='flex flex-col gap-1.5'>
+					<label htmlFor='embedding-provider' className='text-sm font-medium'>
+						Embedding provider
+					</label>
+					<select
+						id='embedding-provider'
+						className={selectClass}
+						value={provider}
+						disabled={change.busy}
+						onChange={(e) => pickProvider(e.target.value)}
+					>
+						<option value=''>None (memory off)</option>
+						{embedding.providers.map((p) => (
+							<option key={p.provider} value={p.provider}>
+								{p.label}
+							</option>
+						))}
+					</select>
+				</div>
+
+				{provider && (
+					<>
+						<label className='flex items-start gap-2 text-sm'>
+							<input
+								type='checkbox'
+								className='mt-0.5 size-4 accent-primary'
+								checked={useSameKey}
+								disabled={!canShareKey || change.busy}
+								onChange={(e) => {
+									setSameKey(e.target.checked);
+									setListed([]);
+								}}
+							/>
+							<span>
+								Use the same API key as the chat provider
+								{!canShareKey && (
+									<span className='block text-xs text-muted-foreground'>
+										{chosen?.label} has not been added as a provider above, so it needs a key here.
+									</span>
+								)}
+							</span>
+						</label>
+
+						{!useSameKey && (
+							<Input
+								{...keyFieldProps}
+								aria-label='Embedding API key'
+								placeholder={hasOwnKey ? `Saved key ${embedding.key_preview}. Type to replace it` : 'API key'}
+								value={apiKey}
+								onChange={(e) => setApiKey(e.target.value)}
+							/>
+						)}
+
+						<div className='flex flex-col gap-1.5'>
+							<label htmlFor='embedding-model' className='text-sm font-medium'>
+								Embedding model
+							</label>
+							<div className='flex gap-2'>
+								<div className='flex-1'>
+									<Input
+										id='embedding-model'
+										list='embedding-model-choices'
+										placeholder='Model id'
+										value={model}
+										disabled={change.busy}
+										onChange={(e) => {
+											setModel(e.target.value);
+											setSaved(false);
+										}}
+									/>
+									<datalist id='embedding-model-choices'>
+										{listed.map((m) => (
+											<option key={m.id} value={m.id}>
+												{m.name}
+											</option>
+										))}
+									</datalist>
+								</div>
+								<Button
+									type='button'
+									variant='outline'
+									disabled={!hasKey || listing || change.busy}
+									onClick={listModels}
+								>
+									{listing ? 'Listing…' : 'List models'}
+								</Button>
+							</div>
+							{listed.length > 0 && (
+								<ul aria-label='Embedding models offered' className='flex flex-wrap gap-1.5'>
+									{listed.map((m) => (
+										<li key={m.id}>
+											<button
+												type='button'
+												className={cn(
+													'rounded-md border border-border px-2 py-0.5 font-mono text-xs',
+													m.id === model ? 'bg-accent' : 'hover:bg-accent',
+												)}
+												onClick={() => {
+													setModel(m.id);
+													setSaved(false);
+												}}
+											>
+												{m.id}
+											</button>
+										</li>
+									))}
+								</ul>
+							)}
+							<p className='text-xs text-muted-foreground'>
+								The model is tried before it is saved. It has to produce vectors of{' '}
+								{embedding.dimensions} numbers; a model that cannot is rejected.
+							</p>
+						</div>
+					</>
+				)}
+
+				{error && (
+					<p role='alert' className='text-sm text-destructive'>
+						{error}
+					</p>
+				)}
+				{saved && !error && <p className='text-sm text-muted-foreground'>Saved.</p>}
+
+				<div className='flex gap-2'>
+					{provider ? (
+						<Button type='submit' disabled={!model.trim() || !hasKey || change.busy}>
+							{saving ? 'Checking…' : 'Save'}
+						</Button>
+					) : (
+						embedding.provider && (
+							<Button
+								type='button'
+								variant='outline'
+								disabled={change.busy}
+								onClick={() => save({ provider: '' })}
+							>
+								{saving ? 'Saving…' : 'Turn memory off'}
+							</Button>
+						)
+					)}
+				</div>
+			</form>
 		</SettingsCard>
 	);
 }

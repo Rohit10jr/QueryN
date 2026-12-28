@@ -364,6 +364,19 @@ class ModelSettings(models.Model):
     title_model = models.CharField(max_length=200, blank=True, default="")
     summary_model = models.CharField(max_length=200, blank=True, default="")
     memory_model = models.CharField(max_length=200, blank=True, default="")
+
+    # The embedding model behind long-term memory. With no provider chosen,
+    # memory is off.
+    embedding_provider = models.CharField(max_length=40, blank=True, default="")
+    embedding_model = models.CharField(max_length=200, blank=True, default="")
+    # True: use the key saved for this provider's chat models.
+    embedding_same_key = models.BooleanField(default=True)
+    embedding_api_key = EncryptedTextField(blank=True, default="")
+    # Whether the provider has to be asked for the vector size memory stores.
+    embedding_pin_dims = models.BooleanField(default=False)
+    # The model the stored memories were embedded with. Vectors of two models
+    # cannot be compared, so another model is refused while memories exist.
+    memory_embedding = models.CharField(max_length=250, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -24,9 +24,9 @@ FRONTEND = BACKEND.parent / "frontend" / "src"
 MODEL_ID = re.compile(
     r"gpt-oss|qwen[/-]?\d|llama-?\d|claude-|gemini-\d|mistral-(?:small|large)|grok-\d"
 )
-# The embedding model is still fixed in code; the upgrade migration names the
-# models an existing installation was already using.
-ALLOWED = {"model_config.py", "0009_model_providers.py"}
+# Only the upgrade migrations name a model: the ones an existing installation
+# was already using.
+ALLOWED = {"0009_model_providers.py", "0010_embedding_model.py"}
 
 pytestmark = pytest.mark.django_db
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import type { Memory } from '@/queries/use-memories';
 import {
 	AlertDialog,
@@ -17,11 +18,14 @@ import { ErrorMessage } from '@/components/ui/error-message';
 import { SettingsCard } from '@/components/ui/settings-card';
 import { Textarea } from '@/components/ui/textarea';
 import { SettingsMemoryItem, SettingsMemorySkeleton } from '@/components/settings/memory-item';
-import { useMemoriesQuery, useMemoryMutations  } from '@/queries/use-memories';
+import { useSession } from '@/lib/auth-client';
+import { useMemoriesQuery, useMemoryEnabled, useMemoryMutations } from '@/queries/use-memories';
 
 export function SettingsMemories() {
 	const { data: memories, isLoading } = useMemoriesQuery();
 	const { createMutation, updateMutation, deleteMutation } = useMemoryMutations();
+	const memoryOn = useMemoryEnabled();
+	const isAdmin = useSession().data?.user.isAdmin === true;
 
 	const [draft, setDraft] = useState('');
 	const [editMemory, setEditMemory] = useState<Memory | null>(null);
@@ -69,9 +73,23 @@ export function SettingsMemories() {
 				description='What the assistant remembers about you across conversations. It learns as you chat — add, edit, or remove anything here.'
 				divide
 			>
+				{!memoryOn && (
+					<p role='status' className='text-sm text-amber-600'>
+						Memory is off: no embedding model is set up, so nothing new is remembered or recalled.{' '}
+						{isAdmin ? (
+							<Link to='/settings/models' className='underline'>
+								Choose one in Settings, under Models.
+							</Link>
+						) : (
+							'An admin can turn it on in Settings, under Models.'
+						)}{' '}
+						What is already stored can still be removed.
+					</p>
+				)}
 				<div className='space-y-2'>
 					<Textarea
 						value={draft}
+						disabled={!memoryOn}
 						onChange={(event) => setDraft(event.target.value)}
 						placeholder='Add something you want the assistant to remember…'
 						rows={2}
@@ -81,7 +99,7 @@ export function SettingsMemories() {
 						<Button
 							size='sm'
 							onClick={handleAdd}
-							disabled={createMutation.isPending || draft.trim().length === 0}
+							disabled={!memoryOn || createMutation.isPending || draft.trim().length === 0}
 						>
 							Add memory
 						</Button>

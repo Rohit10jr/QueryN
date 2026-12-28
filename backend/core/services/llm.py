@@ -118,6 +118,14 @@ def env_api_key(provider: str) -> str:
 
 
 @dataclass(frozen=True)
+class EmbeddingConfig:
+    provider: str
+    model: str
+    api_key: str = field(repr=False)
+    pin_dims: bool = False
+
+
+@dataclass(frozen=True)
 class _Snapshot:
     # provider -> saved key ("" when it comes from the environment). Kept out
     # of repr so a logged snapshot never shows a key.
@@ -125,6 +133,7 @@ class _Snapshot:
     models: tuple[dict, ...]  # enabled models, in the admin's order
     chat_ref: str
     background: dict[str, str]  # job -> ref ("" when none is chosen)
+    embedding: EmbeddingConfig | None = field(default=None, repr=False)
 
 
 _SNAPSHOT_SECONDS = 30
@@ -175,7 +184,25 @@ def _read_snapshot() -> _Snapshot:
     if settings_row:
         for job in BACKGROUND_JOBS:
             background[job] = settings_row.background_ref(job)
-    return _Snapshot(api_keys, tuple(models), chat_ref, background)
+    return _Snapshot(
+        api_keys, tuple(models), chat_ref, background, _embedding_of(settings_row, api_keys)
+    )
+
+
+def _embedding_of(row, api_keys: dict[str, str]) -> EmbeddingConfig | None:
+    """The embedding model the admin chose, if it has a key to run with."""
+    if row is None or not row.embedding_provider or not row.embedding_model:
+        return None
+    provider = row.embedding_provider
+    if provider not in installed_providers():
+        return None
+    if row.embedding_same_key:
+        api_key = api_keys.get(provider) or env_api_key(provider)
+    else:
+        api_key = row.embedding_api_key
+    if not api_key:
+        return None
+    return EmbeddingConfig(provider, row.embedding_model, api_key, row.embedding_pin_dims)
 
 
 def _current() -> _Snapshot:
@@ -189,6 +216,11 @@ def _current() -> _Snapshot:
         if generation == _generation:
             _snapshot, _snapshot_at = fresh, time.monotonic()
     return fresh
+
+
+def embedding_config() -> EmbeddingConfig | None:
+    """The embedding model behind memory, or None when memory is off."""
+    return _current().embedding
 
 
 def provider_api_key(provider: str) -> str:

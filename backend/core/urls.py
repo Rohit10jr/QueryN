@@ -102,6 +102,16 @@ urlpatterns = [
         model_views.AdminModelSettingsView.as_view(),
         name="admin_model_settings",
     ),
+    path(
+        "admin/models/embedding/",
+        model_views.AdminEmbeddingView.as_view(),
+        name="admin_model_embedding",
+    ),
+    path(
+        "admin/models/embedding/models/",
+        model_views.AdminEmbeddingModelsView.as_view(),
+        name="admin_model_embedding_models",
+    ),
     # Chat search (full-text across SQL chats + schema projects)
     path("search/", chat_views.ChatSearchView.as_view(), name="chat_search"),
     # Long-term memory (user-facing CRUD over what the agents remember)

@@ -15,14 +15,30 @@ export interface Memory {
 
 export const MEMORIES_QUERY_KEY = ['memories'] as const;
 
+interface MemoriesResponse {
+	memories: Memory[];
+	/** False when no embedding model is set up: nothing is learned or recalled. */
+	enabled?: boolean;
+}
+
+const fetchMemories = () => api.get<MemoriesResponse>('/memories/');
+
 export function useMemoriesQuery() {
-	return useQuery<Memory[]>({
+	return useQuery({
 		queryKey: MEMORIES_QUERY_KEY,
-		queryFn: async () => {
-			const res = await api.get<{ memories: Memory[] }>('/memories/');
-			return res.memories;
-		},
+		queryFn: fetchMemories,
+		select: (res) => res.memories,
 	});
+}
+
+/** Whether memory is on for this installation. Unknown counts as on. */
+export function useMemoryEnabled(): boolean {
+	const query = useQuery({
+		queryKey: MEMORIES_QUERY_KEY,
+		queryFn: fetchMemories,
+		select: (res) => res.enabled !== false,
+	});
+	return query.data ?? true;
 }
 
 export function useMemoryMutations() {

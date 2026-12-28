@@ -38,6 +38,10 @@ export const SHOTS = [
 	'settings-models-per-job--admin',
 	'settings-models--user',
 	'model-none-set-up--admin',
+	'settings-models-memory--admin',
+	'settings-models-memory-wrong-size--admin',
+	'settings-models-memory-locked--admin',
+	'settings-memory-off--user',
 ] as const;
 
 export type Shot = (typeof SHOTS)[number];

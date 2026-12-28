@@ -1,11 +1,11 @@
-"""The embedding model used for long-term memory.
+"""The size of the vectors long-term memory stores.
 
-Chat models are not named in the code: an admin sets them up, and
-`core/services/llm.py` reads what they chose.
+No model is named in the code: an admin sets up the chat models and the
+embedding model, and `core/services/llm.py` reads what they chose.
 
-The vector column was created with this size. Changing the model or the size
-means recreating the memory store, not only editing these two lines.
+The vector column was created with this size, so an embedding model must
+produce exactly this many numbers. Changing it means recreating the memory
+store, not only editing this line.
 """
 
-EMBEDDING_MODEL = "gemini-embedding-001"
 EMBEDDING_DIMS = 1536

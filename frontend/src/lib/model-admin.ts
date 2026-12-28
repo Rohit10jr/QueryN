@@ -56,12 +56,42 @@ export interface EnabledModel {
 	max_output_tokens: number | null;
 }
 
+export interface EmbeddingProvider {
+	provider: string;
+	label: string;
+	/** The provider has a key (saved or in the environment) that can be shared. */
+	has_provider_key: boolean;
+}
+
+/** The embedding model behind long-term memory. No provider means memory is off. */
+export interface EmbeddingState {
+	provider: string;
+	model: string;
+	same_key: boolean;
+	key_source: 'provider' | 'environment' | 'own' | 'none';
+	key_preview: string;
+	enabled: boolean;
+	/** The vector size a model has to produce. */
+	dimensions: number;
+	/** While memories exist, the only model that can be chosen. Empty when free. */
+	locked_to: string;
+	providers: EmbeddingProvider[];
+}
+
+export interface EmbeddingChoice {
+	provider: string;
+	model?: string;
+	same_key?: boolean;
+	api_key?: string;
+}
+
 export interface ModelAdminState {
 	available_providers: AvailableProvider[];
 	providers: AdminProvider[];
 	settings: ModelDefaults;
 	enabled_models: EnabledModel[];
 	default_model: string | null;
+	embedding: EmbeddingState;
 }
 
 export interface ProviderChange {
@@ -88,6 +118,10 @@ export const modelAdminApi = {
 	removeProvider: (provider: string) => api.delete<ModelAdminState>(`${BASE}providers/${provider}/`),
 	saveDefaults: (defaults: Partial<ModelDefaults>) =>
 		api.put<ModelAdminState>(`${BASE}settings/`, defaults),
+	/** Saved only if the model answers and its vectors are of the right size. */
+	saveEmbedding: (choice: EmbeddingChoice) => api.put<ModelAdminState>(`${BASE}embedding/`, choice),
+	listEmbeddingModels: (choice: EmbeddingChoice) =>
+		api.post<{ models: { id: string; name: string }[] }>(`${BASE}embedding/models/`, choice),
 };
 
 /** The server's explanation of a failed call, as text for the admin. */

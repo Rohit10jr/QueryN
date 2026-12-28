@@ -17,6 +17,9 @@ enables the models users may pick, and chooses the defaults:
 An API key is never returned: responses carry a short preview of it.
 """
 
+import logging
+import sys
+
 from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
@@ -24,7 +27,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.models import ModelProvider, ModelSettings
-from core.services import llm, model_listing
+from core.services import embeddings, llm, memory, model_listing
 from core.services.model_listing import ModelListError
 
 
@@ -44,6 +47,8 @@ class ModelListView(APIView):
 
 
 # ── Admin ───────────────────────────────────────────────────────────
+
+logger = logging.getLogger(__name__)
 
 MAX_MODEL_ID_LENGTH = 120
 SETTINGS_FIELDS = ("chat_model", "background_model", "title_model", "summary_model", "memory_model")
@@ -113,7 +118,84 @@ def _state() -> dict:
         "settings": _settings_payload(),
         "enabled_models": llm.enabled_models(),
         "default_model": llm.default_chat_ref(),
+        "embedding": _embedding_payload(rows),
     }
+
+
+def _embedding_payload(rows: dict) -> dict:
+    """The embedding model behind memory, and what could be chosen instead."""
+    row = ModelSettings.objects.filter(pk=ModelSettings.SINGLETON_PK).first() or ModelSettings()
+    provider = row.embedding_provider
+    if not provider:
+        key_source, preview = "none", ""
+    elif row.embedding_same_key:
+        saved = rows[provider].api_key if provider in rows else ""
+        env_key = llm.env_api_key(provider)
+        if saved:
+            key_source, preview = "provider", key_preview(saved)
+        elif env_key:
+            key_source, preview = "environment", key_preview(env_key)
+        else:
+            key_source, preview = "none", ""
+    elif row.embedding_api_key:
+        key_source, preview = "own", key_preview(row.embedding_api_key)
+    else:
+        key_source, preview = "none", ""
+    return {
+        "provider": provider,
+        "model": row.embedding_model,
+        "same_key": row.embedding_same_key,
+        "key_source": key_source,
+        "key_preview": preview,
+        # Chosen and has a key: memory is on.
+        "enabled": memory.is_enabled(),
+        "dimensions": embeddings.EMBEDDING_DIMS,
+        # While memories exist only the model they were made with can be used.
+        "locked_to": row.memory_embedding if _memories_exist() else "",
+        "providers": [
+            {
+                "provider": slug,
+                "label": spec.label,
+                # A key the "same key" box could use.
+                "has_provider_key": bool(
+                    (rows[slug].api_key if slug in rows else "") or llm.env_api_key(slug)
+                ),
+            }
+            for slug, spec in embeddings.providers().items()
+        ],
+    }
+
+
+def _memories_exist() -> bool:
+    """For display. When it cannot be known, the model is shown as locked."""
+    try:
+        return memory.has_memories()
+    except Exception:
+        logger.warning("Could not look for stored memories (%s)", type(sys.exc_info()[1]).__name__)
+        return True
+
+
+def _locked_out(row, ref: str) -> Response | None:
+    """A refusal if `ref` is not the model the stored memories were made with."""
+    if not row.memory_embedding or row.memory_embedding == ref:
+        return None
+    try:
+        exist = memory.has_memories()
+    except Exception as e:
+        # Not knowing is not "there are none": the change is refused.
+        logger.warning("Could not look for stored memories (%s)", type(e).__name__)
+        return _error(
+            "The memory store could not be read, so the model cannot be changed right now.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    if not exist:
+        return None
+    return _error(
+        "Memories were stored with another embedding model "
+        f"({row.memory_embedding}), and a different model cannot read them. "
+        "Changing the model while memories exist is not supported yet.",
+        status.HTTP_409_CONFLICT,
+    )
 
 
 def _error(message: str, code: int = status.HTTP_400_BAD_REQUEST) -> Response:
@@ -175,7 +257,7 @@ def _drop_unusable_defaults() -> None:
             setattr(row, field, "")
             changed = True
     if changed:
-        row.save()
+        row.save(update_fields=[*SETTINGS_FIELDS, "updated_at"])
 
 
 class AdminModelsView(APIView):
@@ -415,5 +497,129 @@ class AdminModelSettingsView(APIView):
                 return _error("background_mode must be 'single' or 'per_job'.")
             row.background_mode = mode
 
-        row.save()
+        # Only these fields: the embedding choice is saved by its own route.
+        row.save(update_fields=[*SETTINGS_FIELDS, "background_mode", "updated_at"])
+        return Response(_state())
+
+
+def _embedding_key(data: dict, row, provider: str, same_key: bool) -> str | None:
+    """The key an embedding request would run with; None when `api_key` is not text."""
+    if same_key:
+        return llm.provider_api_key(provider)
+    typed = _key_from(data)
+    if typed is None:
+        return None
+    if typed:
+        return typed
+    # No new key typed: the saved one, if it was saved for this provider.
+    return row.embedding_api_key if row.embedding_provider == provider else ""
+
+
+NO_EMBEDDING_KEY = "There is no API key for this provider. Enter one, or add the provider above."
+
+
+class AdminEmbeddingModelsView(APIView):
+    """The embedding models a provider offers, for the admin to choose from.
+
+    POST body: `{"provider": "openai", "same_key": true}` or
+    `{"provider": "openai", "same_key": false, "api_key": "..."}`. It is a POST
+    because a key may be sent. Answers `{"models": [{"id", "name"}]}`.
+    """
+
+    permission_classes = [IsAdminUser]
+
+    def post(self, request):
+        data = _body(request)
+        if data is None:
+            return _error(NOT_AN_OBJECT)
+        provider = data.get("provider")
+        if not isinstance(provider, str) or provider not in embeddings.providers():
+            return _error("This provider has no embedding models.")
+        row = ModelSettings.objects.filter(pk=ModelSettings.SINGLETON_PK).first() or ModelSettings()
+        api_key = _embedding_key(data, row, provider, data.get("same_key") is not False)
+        if api_key is None:
+            return _error(KEY_NOT_TEXT)
+        if not api_key:
+            return _error(NO_EMBEDDING_KEY)
+        try:
+            listed = model_listing.list_embedding_models(provider, api_key)
+        except ModelListError as e:
+            return _error(str(e))
+        return Response({"models": [{"id": m["id"], "name": m["name"]} for m in listed]})
+
+
+class AdminEmbeddingView(APIView):
+    """Choose the embedding model behind long-term memory, or turn memory off.
+
+    PUT body: `{"provider", "model", "same_key", "api_key"}`.
+    - An empty `provider` turns memory off. Stored memories are kept.
+    - `same_key` true uses the key of that provider's chat models (saved or
+      from the environment). False uses `api_key`; leave it out to keep the
+      one already saved.
+    - The model is tried before it is saved: it has to answer, and its vectors
+      have to be of the size memory stores. Otherwise nothing is saved and the
+      reason is returned.
+    - While memories exist, only the model they were made with can be chosen:
+      vectors of two models cannot be compared.
+    """
+
+    permission_classes = [IsAdminUser]
+
+    def put(self, request):
+        data = _body(request)
+        if data is None:
+            return _error(NOT_AN_OBJECT)
+        provider = data.get("provider")
+        if not isinstance(provider, str):
+            # An empty text turns memory off; a missing provider is a mistake.
+            return _error("provider must be text; send an empty text to turn memory off.")
+
+        if not provider:
+            with transaction.atomic():
+                row = ModelSettings.objects.select_for_update().get(pk=ModelSettings.load().pk)
+                row.embedding_provider = ""
+                row.embedding_model = ""
+                row.embedding_api_key = ""
+                row.embedding_same_key = True
+                row.save()
+            return Response(_state())
+
+        if provider not in embeddings.providers():
+            return _error("This provider has no embedding models.")
+        model = _clean_model_id(data.get("model"))
+        if model is None:
+            return _error("Choose an embedding model.")
+        same_key = data.get("same_key") is not False
+        row = ModelSettings.load()
+        api_key = _embedding_key(data, row, provider, same_key)
+        if api_key is None:
+            return _error(KEY_NOT_TEXT)
+        if not api_key:
+            return _error(NO_EMBEDDING_KEY)
+
+        ref = llm.make_ref(provider, model)
+        refusal = _locked_out(row, ref)
+        if refusal is not None:
+            return refusal
+
+        try:
+            # The slow call to the provider, made outside any transaction.
+            pin_dims = embeddings.check(provider, model, api_key)
+        except embeddings.EmbeddingCheckError as e:
+            return _error(str(e))
+
+        with transaction.atomic():
+            row = ModelSettings.objects.select_for_update().get(pk=row.pk)
+            # Looked at again: a memory may have been stored while the
+            # provider was being asked.
+            refusal = _locked_out(row, ref)
+            if refusal is not None:
+                return refusal
+            row.embedding_provider = provider
+            row.embedding_model = model
+            row.embedding_same_key = same_key
+            row.embedding_api_key = "" if same_key else api_key
+            row.embedding_pin_dims = pin_dims
+            row.memory_embedding = ref
+            row.save()
         return Response(_state())
