@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { LogoMark } from './components/logo';
 import { ButtonLink } from './components/ui';
-import { NEW_TAB, README_URL } from './site';
+import { GITHUB_URL, NEW_TAB } from './site';
 import './styles.css';
 
 /** Where "Get started" leads: this site has no accounts, and says so. */
@@ -25,7 +25,7 @@ function SignInOff() {
 						This is the public site. It doesn't create accounts or connect to a database. To use QueryN for
 						real, clone it and run your own copy with your own database and model key.
 					</p>
-					<ButtonLink href={README_URL} {...NEW_TAB} size="lg" className="mt-8 w-full">
+					<ButtonLink href={GITHUB_URL} {...NEW_TAB} size="lg" className="mt-8 w-full">
 						Clone it yourself <ArrowUpRight size={16} />
 					</ButtonLink>
 				</div>
