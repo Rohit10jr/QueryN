@@ -32,6 +32,8 @@
 	--color-border: var(--border);
 	--color-ring: var(--ring);
 	--color-brand: var(--brand);
+	--color-chart: var(--chart);
+	--color-destructive: var(--destructive);
 	--font-mono: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
@@ -49,21 +51,34 @@
 	--ring: oklch(0 0 0 / 0.2);
 	/* The blue in the middle of the logo. */
 	--brand: oklch(0.55 0.2 262);
+	/* Filled shapes in charts. The same blue in light; a deeper one in dark. */
+	--chart: var(--brand);
+	--destructive: oklch(0.577 0.245 27.325);
 	color-scheme: light;
 }
 
+/*
+ * Dark. Three steps of surface, so each layer shows on the one below it:
+ * the page, then a band or a drawing area (panel), then a card. The app uses
+ * one shade for panel and card; on this page cards sit on panels, so they
+ * need to differ.
+ */
 .dark {
 	--background: oklch(0.145 0.005 270);
-	--panel: oklch(0.21 0.008 270);
+	--panel: oklch(0.185 0.007 270);
 	--foreground: oklch(0.984 0.003 247.858);
-	--card: oklch(0.21 0.008 270);
+	--card: oklch(0.228 0.009 270);
 	--primary: oklch(0.929 0.013 255.508);
 	--primary-foreground: oklch(0.21 0.008 270);
-	--muted: oklch(0.27 0.012 270);
-	--muted-foreground: oklch(0.7 0.015 270);
-	--border: oklch(1 0 0 / 10%);
-	--ring: oklch(0.42 0.012 270);
-	--brand: oklch(0.72 0.15 255);
+	--muted: oklch(0.285 0.012 270);
+	--muted-foreground: oklch(0.72 0.015 270);
+	--border: oklch(1 0 0 / 12%);
+	--ring: oklch(0.45 0.012 270);
+	/* Text and icons: light enough to read on a dark surface. */
+	--brand: oklch(0.74 0.14 255);
+	/* Bars and other filled shapes: deeper, so a chart does not glow. */
+	--chart: oklch(0.62 0.17 259);
+	--destructive: oklch(0.72 0.18 22);
 	color-scheme: dark;
 }
 

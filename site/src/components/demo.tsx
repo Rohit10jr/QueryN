@@ -121,7 +121,7 @@ function BarChart({ i }: { i: number }) {
 							{CATEGORIES.map((category, n) => (
 								<div
 									key={category.name}
-									className="bar flex-1 rounded-t-md bg-brand"
+									className="bar flex-1 rounded-t-md bg-chart"
 									style={{ height: `${(category.revenue / TOP) * 100}%`, '--i': i, '--n': n } as CSSProperties}
 									title={`${category.name}: ${dollars(category.revenue)}`}
 								/>

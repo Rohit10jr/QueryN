@@ -116,7 +116,7 @@ export function AnswerDrawing() {
 		<div className="w-full max-w-sm space-y-2.5">
 			<div className="flex h-28 items-end gap-3 rounded-xl border border-border bg-card px-5 pt-4">
 				{[100, 69, 56, 36, 24].map((height) => (
-					<span key={height} className="flex-1 rounded-t-md bg-brand" style={{ height: `${height}%` }} />
+					<span key={height} className="flex-1 rounded-t-md bg-chart" style={{ height: `${height}%` }} />
 				))}
 			</div>
 			<p className="rounded-xl bg-muted px-3.5 py-2.5 text-sm">Electronics sold best, with $412,000.</p>
@@ -181,7 +181,7 @@ export function ChartTypesDrawing() {
 	return (
 		<div className="grid w-full grid-cols-4 gap-2">
 			<div className={box}>
-				<svg viewBox="0 0 32 24" className="h-9 w-full text-brand" aria-hidden="true">
+				<svg viewBox="0 0 32 24" className="h-9 w-full text-chart" aria-hidden="true">
 					<rect x="3" y="8" width="6" height="16" rx="1" fill="currentColor" />
 					<rect x="13" y="2" width="6" height="22" rx="1" fill="currentColor" />
 					<rect x="23" y="13" width="6" height="11" rx="1" fill="currentColor" />
@@ -189,7 +189,7 @@ export function ChartTypesDrawing() {
 				Bar
 			</div>
 			<div className={box}>
-				<svg viewBox="0 0 32 24" className="h-9 w-full text-brand" aria-hidden="true">
+				<svg viewBox="0 0 32 24" className="h-9 w-full text-chart" aria-hidden="true">
 					<polyline
 						points="2,20 10,12 17,15 30,4"
 						fill="none"
@@ -202,7 +202,7 @@ export function ChartTypesDrawing() {
 				Line
 			</div>
 			<div className={box}>
-				<svg viewBox="0 0 32 24" className="h-9 w-full text-brand" aria-hidden="true">
+				<svg viewBox="0 0 32 24" className="h-9 w-full text-chart" aria-hidden="true">
 					<circle cx="16" cy="12" r="8" fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="5" />
 					<circle
 						cx="16"
@@ -218,7 +218,7 @@ export function ChartTypesDrawing() {
 				Doughnut
 			</div>
 			<div className={box}>
-				<svg viewBox="0 0 32 24" className="h-9 w-full text-brand" aria-hidden="true" fill="currentColor">
+				<svg viewBox="0 0 32 24" className="h-9 w-full text-chart" aria-hidden="true" fill="currentColor">
 					<circle cx="5" cy="19" r="2" />
 					<circle cx="11" cy="13" r="2" />
 					<circle cx="16" cy="16" r="2" />
