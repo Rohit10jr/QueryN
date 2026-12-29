@@ -21,8 +21,8 @@ const QUESTIONS = [
 		a: 'Models from Groq, OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek and xAI. An admin adds a key, picks which models people can choose, and sets the default.',
 	},
 	{
-		q: 'Which databases does it work with?',
-		a: 'PostgreSQL, MySQL, SQL Server and Snowflake.',
+		q: 'Which databases and files does it work with?',
+		a: 'PostgreSQL, MySQL, SQL Server and Snowflake databases, and uploaded CSV, Excel and SQLite files.',
 	},
 	{
 		q: 'What does it cost?',
@@ -35,7 +35,7 @@ export function Faq() {
 	const [open, setOpen] = useState<number | null>(null);
 
 	return (
-		<section id="faq" className="mx-auto grid w-full max-w-6xl gap-x-16 gap-y-8 px-5 py-20 lg:grid-cols-[0.8fr_1.2fr]">
+		<section id="faq" className="wrap section grid gap-x-16 gap-y-8 lg:grid-cols-[0.8fr_1.2fr]">
 			<SectionHead title="FAQ" lead="The questions people ask first." />
 			<div className="border-t border-border">
 				{QUESTIONS.map((item, index) => {

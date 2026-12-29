@@ -29,7 +29,7 @@ function LinkColumn({ title, links }: { title: string; links: { label: string; h
 export function Footer() {
 	return (
 		<footer className="border-t border-border bg-panel">
-			<div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:grid-cols-[1.4fr_1fr_1fr]">
+			<div className="wrap grid gap-10 py-12 sm:grid-cols-[1.4fr_1fr_1fr]">
 				<div>
 					<a href="/" className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
 						<LogoMark size={24} />

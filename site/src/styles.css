@@ -192,3 +192,23 @@ li {
 	animation: bar-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	animation-delay: calc(var(--i, 0) * 0.55s + var(--n, 0) * 0.07s);
 }
+
+/*
+ * Page width and spacing. Every band of the page uses .wrap, and every section
+ * uses .section, so the margins are the same from the header to the footer.
+ */
+.wrap {
+	width: min(100% - 40px, 1024px);
+	margin-inline: auto;
+}
+.section {
+	padding-block: 72px;
+}
+@media (min-width: 640px) {
+	.wrap {
+		width: min(100% - 64px, 1024px);
+	}
+	.section {
+		padding-block: 112px;
+	}
+}

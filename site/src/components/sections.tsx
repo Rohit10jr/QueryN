@@ -1,175 +1,290 @@
 import {
 	ArrowRight,
 	Brain,
-	ChartColumn,
-	Check,
 	Database,
+	Download,
+	FileSpreadsheet,
+	FolderClosed,
 	KeyRound,
+	Languages,
 	ListChecks,
 	MessagesSquare,
+	PencilLine,
 	Repeat,
-	ShieldCheck,
 	Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { GITHUB_URL, SIGN_IN_URL } from '../site';
 import { SchemaAgentDemo } from './demo';
+import {
+	AnswerDrawing,
+	AskDrawing,
+	ChartTypesDrawing,
+	ConnectionsDrawing,
+	ErDrawing,
+	FilesDrawing,
+	RefusedDrawing,
+	SqlSeedDrawing,
+	StepsDrawing,
+	TablesDrawing,
+} from './drawings';
 import { AppWindow } from './hero';
 import { GithubIcon } from './logo';
 import { ButtonLink, Section, SectionHead } from './ui';
 
-const SCHEMA_POINTS = [
-	'Turns a description of your idea into tables and relations',
-	'Shows the design as a diagram you can read at a glance',
-	'Gives you the SQL to create it, and changes it when you ask',
-];
+type Card = { title: string; text: string };
 
-/** The second agent, with its own picture. */
-export function SchemaAgent() {
+/** A card with a drawing on top and its title and line under it. */
+function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode })[] }) {
 	return (
-		<div className="border-y border-border bg-panel">
-			<section
-				id="schema"
-				className="mx-auto grid w-full max-w-6xl items-center gap-x-14 gap-y-10 px-5 py-20 lg:grid-cols-[0.8fr_1.2fr]"
-			>
-				<div>
-					<SectionHead
-						title="Starting from nothing? Use the Schema agent."
-						lead="Describe the database you want to build. It designs the tables and writes the SQL to create them."
-					/>
-					<ul className="mt-8 space-y-3">
-						{SCHEMA_POINTS.map((point) => (
-							<li key={point} className="flex gap-3 text-base">
-								<Check size={16} className="mt-1 shrink-0 text-brand" />
-								{point}
-							</li>
-						))}
-					</ul>
-				</div>
-				<div className="min-w-0">
-					<AppWindow>
-						<SchemaAgentDemo />
-					</AppWindow>
-				</div>
-			</section>
+		<div className="grid gap-5 md:grid-cols-3">
+			{cards.map((card) => (
+				<article key={card.title} className="overflow-hidden rounded-2xl border border-border bg-card">
+					<div className="flex h-44 items-center justify-center border-b border-border bg-panel px-5" aria-hidden="true">
+						{card.drawing}
+					</div>
+					<div className="p-6">
+						<h3 className="heading-6">{card.title}</h3>
+						<p className="mt-2 text-sm text-muted-foreground">{card.text}</p>
+					</div>
+				</article>
+			))}
+		</div>
+	);
+}
+
+/** Plain cards, for the features that need no picture. */
+function TextCards({ cards, columns }: { cards: (Card & { icon: ReactNode })[]; columns: 2 | 4 }) {
+	return (
+		<div className={`grid gap-5 sm:grid-cols-2 ${columns === 4 ? 'lg:grid-cols-4' : ''}`}>
+			{cards.map((card) => (
+				<article key={card.title} className="rounded-2xl border border-border bg-card p-6">
+					<span className="inline-flex size-9 items-center justify-center rounded-lg bg-muted">{card.icon}</span>
+					<h3 className="mt-4 text-base font-medium">{card.title}</h3>
+					<p className="mt-2 text-sm text-muted-foreground">{card.text}</p>
+				</article>
+			))}
 		</div>
 	);
 }
 
 const STEPS = [
 	{
-		title: 'Connect a database',
-		text: 'Add a connection on the Connections page, or start with the sample database that comes with every account.',
+		title: 'Connect your data',
+		text: 'Add a database, or upload a CSV or Excel file. Every account also starts with a sample database.',
+		drawing: <ConnectionsDrawing />,
 	},
 	{
 		title: 'Ask in plain words',
 		text: 'Type the question the way you would ask a colleague. No table names needed.',
+		drawing: <AskDrawing />,
 	},
 	{
 		title: 'Watch it work',
 		text: 'The agent lists the tables, reads the columns it needs, writes a query and runs it. Every step is shown.',
+		drawing: <StepsDrawing />,
 	},
 	{
 		title: 'Get the answer',
 		text: 'You get the SQL, the rows, a chart if you asked for one, and a short answer in words.',
+		drawing: <AnswerDrawing />,
 	},
 ];
 
 export function HowItWorks() {
 	return (
-		<div>
-			<Section id="how" title="How it works" lead="From a question to a chart in four steps.">
-				<ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-					{STEPS.map((step, index) => (
-						<li key={step.title}>
-							<span className="font-mono text-sm text-brand tabular-nums">0{index + 1}</span>
-							<h3 className="heading-6 mt-3">{step.title}</h3>
+		<Section id="how" title="How it works" lead="From a question to a chart in four steps.">
+			<ol className="grid gap-5 sm:grid-cols-2">
+				{STEPS.map((step, index) => (
+					<li key={step.title} className="overflow-hidden rounded-2xl border border-border bg-card">
+						<div className="flex h-44 items-center justify-center border-b border-border bg-panel px-5" aria-hidden="true">
+							{step.drawing}
+						</div>
+						<div className="p-6">
+							<h3 className="heading-6">
+								{index + 1}. {step.title}
+							</h3>
 							<p className="mt-2 text-sm text-muted-foreground">{step.text}</p>
-						</li>
+						</div>
+					</li>
+				))}
+			</ol>
+		</Section>
+	);
+}
+
+const SOURCES = ['PostgreSQL', 'MySQL', 'SQL Server', 'Snowflake', 'SQLite', 'CSV', 'Excel'];
+
+export function SqlAgentFeatures() {
+	return (
+		<div className="border-y border-border bg-panel">
+			<Section
+				id="sql"
+				title="SQL agent"
+				lead="For data you already have, in a database or in a file."
+			>
+				<div className="mb-8 flex flex-wrap items-center gap-2">
+					<span className="mr-1 text-sm text-muted-foreground">Works with</span>
+					{SOURCES.map((name) => (
+						<span
+							key={name}
+							className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium"
+						>
+							{name === 'CSV' || name === 'Excel' ? (
+								<FileSpreadsheet size={13} className="text-muted-foreground" />
+							) : (
+								<Database size={13} className="text-muted-foreground" />
+							)}
+							{name}
+						</span>
 					))}
-				</ol>
+				</div>
+				<DrawingCards
+					cards={[
+						{
+							title: 'Files as well as databases',
+							text: 'Upload a CSV or Excel file and ask about it the same way. Each Excel sheet becomes a table.',
+							drawing: <FilesDrawing />,
+						},
+						{
+							title: 'Read-only by design',
+							text: 'Every query is checked before it runs. Anything that would change or delete data is refused.',
+							drawing: <RefusedDrawing />,
+						},
+						{
+							title: 'Charts with the answer',
+							text: 'Ask for a chart and it is drawn from the same rows as the answer, so the two always agree.',
+							drawing: <ChartTypesDrawing />,
+						},
+					]}
+				/>
+				<div className="mt-5">
+					<TextCards
+						columns={2}
+						cards={[
+							{
+								icon: <ListChecks size={18} />,
+								title: 'Every step in the open',
+								text: 'See each tool the agent used and the exact SQL it ran, so you can check the answer.',
+							},
+							{
+								icon: <Repeat size={18} />,
+								title: 'It stops when it is stuck',
+								text: 'A repeated query is not run twice, and each question has a limit on steps. No runaway loops.',
+							},
+						]}
+					/>
+				</div>
 			</Section>
 		</div>
 	);
 }
 
-const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
-	{
-		icon: <ShieldCheck size={18} />,
-		title: 'Read-only by design',
-		text: 'Every query is checked before it runs. Anything that would change or delete data is refused.',
-	},
-	{
-		icon: <KeyRound size={18} />,
-		title: 'Your model, your keys',
-		text: 'An admin picks the provider and the models: Groq, OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek or xAI.',
-	},
-	{
-		icon: <ChartColumn size={18} />,
-		title: 'Charts with the answer',
-		text: 'Ask for a chart and it is drawn from the same rows as the answer, so the two always agree.',
-	},
-	{
-		icon: <ListChecks size={18} />,
-		title: 'Every step in the open',
-		text: 'See each tool the agent used and the exact SQL it ran, so you can check the answer.',
-	},
-	{
-		icon: <Repeat size={18} />,
-		title: 'It stops when it is stuck',
-		text: 'A repeated query is not run twice, and each question has a limit on steps. No runaway loops.',
-	},
-	{
-		icon: <Brain size={18} />,
-		title: 'Memory you control',
-		text: 'It can remember facts about you and your data between chats. Read, edit or delete them at any time.',
-	},
-	{
-		icon: <MessagesSquare size={18} />,
-		title: 'Chats you can find again',
-		text: 'Search past chats, star the ones that matter and pick up where you stopped.',
-	},
-	{
-		icon: <Users size={18} />,
-		title: 'Accounts and usage',
-		text: 'Each person signs in with their own account. Token use is counted per person.',
-	},
-];
-
-const DATABASES = ['PostgreSQL', 'MySQL', 'SQL Server', 'Snowflake'];
-
-export function Features() {
+/** The second agent: its picture first, then what it gives you. */
+export function SchemaAgent() {
 	return (
-		<Section id="features" title="Features" lead="What is in the box today.">
-			<div className="mb-8 flex flex-wrap items-center gap-2">
-				<span className="mr-1 text-sm text-muted-foreground">Works with</span>
-				{DATABASES.map((name) => (
-					<span
-						key={name}
-						className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium"
-					>
-						<Database size={13} className="text-muted-foreground" />
-						{name}
-					</span>
-				))}
+		<section id="schema" className="wrap section">
+			<div className="grid items-center gap-x-14 gap-y-10 lg:grid-cols-[0.75fr_1.25fr]">
+				<SectionHead
+					title="Schema agent"
+					lead="For a database you are about to build. Describe it in a sentence; the agent designs the tables and writes the SQL to create them."
+				/>
+				<div className="min-w-0">
+					<AppWindow>
+						<SchemaAgentDemo />
+					</AppWindow>
+				</div>
 			</div>
-			<div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-				{FEATURES.map((feature) => (
-					<article key={feature.title} className="bg-card p-6">
-						<span className="inline-flex size-9 items-center justify-center rounded-lg bg-muted">{feature.icon}</span>
-						<h3 className="mt-4 text-base font-medium">{feature.title}</h3>
-						<p className="mt-2 text-sm text-muted-foreground">{feature.text}</p>
-					</article>
-				))}
+			<div className="mt-16">
+				<DrawingCards
+					cards={[
+						{
+							title: 'Tables view',
+							text: 'Every table as a card, with its columns and their types.',
+							drawing: <TablesDrawing />,
+						},
+						{
+							title: 'ER diagram',
+							text: 'The tables and the links between them, with zoom.',
+							drawing: <ErDrawing />,
+						},
+						{
+							title: 'SQL and seed data',
+							text: 'The CREATE TABLE script, plus sample rows to fill the tables.',
+							drawing: <SqlSeedDrawing />,
+						},
+					]}
+				/>
 			</div>
-		</Section>
+			<div className="mt-5">
+				<TextCards
+					columns={4}
+					cards={[
+						{
+							icon: <Languages size={18} />,
+							title: 'Six SQL dialects',
+							text: 'Plain, Postgres, MySQL, T-SQL, Snowflake and SQLite.',
+						},
+						{
+							icon: <Download size={18} />,
+							title: 'Download the script',
+							text: 'Take the design with you as a .sql file.',
+						},
+						{
+							icon: <PencilLine size={18} />,
+							title: 'Edit or refine',
+							text: 'Change the SQL yourself, or ask the agent to change it in the chat.',
+						},
+						{
+							icon: <FolderClosed size={18} />,
+							title: 'Saved schemas',
+							text: 'Each design stays in the sidebar to come back to.',
+						},
+					]}
+				/>
+			</div>
+		</section>
+	);
+}
+
+export function BothAgents() {
+	return (
+		<div className="border-y border-border bg-panel">
+			<Section id="both" title="For both agents" lead="What you get whichever agent you use.">
+				<TextCards
+					columns={4}
+					cards={[
+						{
+							icon: <KeyRound size={18} />,
+							title: 'Your model, your keys',
+							text: 'An admin picks the provider and the models: Groq, OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek or xAI.',
+						},
+						{
+							icon: <Brain size={18} />,
+							title: 'Memory you control',
+							text: 'It can remember facts about you and your data between chats. Read, edit or delete them at any time.',
+						},
+						{
+							icon: <MessagesSquare size={18} />,
+							title: 'Chats you can find again',
+							text: 'Search past chats, star the ones that matter and pick up where you stopped.',
+						},
+						{
+							icon: <Users size={18} />,
+							title: 'Accounts and usage',
+							text: 'Each person signs in with their own account. Token use is counted per person.',
+						},
+					]}
+				/>
+			</Section>
+		</div>
 	);
 }
 
 export function Closing() {
 	return (
-		<section className="mx-auto w-full max-w-6xl px-5 py-20 text-center">
+		<section className="wrap section text-center">
 			<h2 className="heading-3">Ask your first question.</h2>
 			<p className="mx-auto mt-5 max-w-md text-base text-muted-foreground">
 				Clone the code, add a model key and start with the sample database.
