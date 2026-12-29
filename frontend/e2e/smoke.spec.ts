@@ -7,6 +7,38 @@ import { countSounds, failSqlAgent, ids, mockApi, signIn, testUser } from './moc
 import { REJECTED_KEY, mockModelAdmin } from './mock-model-admin';
 import type { Page } from '@playwright/test';
 
+test.describe('tab icon', () => {
+	// The tab icon once drifted from the logo: a sharp diamond in the tab, a
+	// rounded one in the app.
+	const shape = (svg: string) => svg.match(/<rect x="9\.5"[^>]*transform="[^"]*"/)?.[0];
+
+	test('it is the logo shown in the app', async ({ page }) => {
+		const logo = readFileSync('src/components/icons/queryn-logo-plain.svg', 'utf8');
+		await mockApi(page);
+		await page.goto('/login');
+
+		const href = await page.locator('link#favicon').getAttribute('href');
+		const icon = await (await page.request.get(href!)).text();
+
+		expect(shape(logo)).toBeTruthy();
+		expect(shape(icon)).toBe(shape(logo));
+	});
+
+	test('offline, it turns grey and keeps the same shape', async ({ page, context }) => {
+		const logo = readFileSync('src/components/icons/queryn-logo-plain.svg', 'utf8');
+		await mockApi(page);
+		await page.goto('/login');
+
+		await context.setOffline(true);
+		await expect(page.locator('link#favicon')).toHaveAttribute('href', /^data:image\/svg\+xml,/);
+		const href = await page.locator('link#favicon').getAttribute('href');
+		const icon = decodeURIComponent(href!.replace('data:image/svg+xml,', ''));
+
+		expect(shape(icon)).toBe(shape(logo));
+		expect(icon).toContain('#595959');
+	});
+});
+
 test.describe('signed out', () => {
 	test('sign up leads to the check-your-email screen', async ({ page }) => {
 		const unhandled = await mockApi(page);
