@@ -12,7 +12,7 @@ const step = (i: number) => ({ '--i': i }) as CSSProperties;
 function Question({ children }: { children: ReactNode }) {
 	return (
 		<div className="step flex justify-end" style={step(0)}>
-			<p className="max-w-[85%] rounded-2xl bg-primary px-4 py-2.5 text-[15px] text-primary-foreground">{children}</p>
+			<p className="max-w-[85%] rounded-2xl bg-primary px-4 py-2.5 text-sm text-primary-foreground">{children}</p>
 		</div>
 	);
 }
@@ -30,7 +30,7 @@ function ToolBlock({
 }) {
 	return (
 		<div className="step overflow-hidden rounded-xl border border-border bg-panel" style={step(i)}>
-			<div className="flex items-center gap-2 border-b border-border bg-muted px-3.5 py-2 font-mono text-[13px]">
+			<div className="flex items-center gap-2 border-b border-border bg-muted px-3.5 py-2 font-mono text-xs">
 				{icon}
 				{name}
 			</div>
@@ -41,7 +41,7 @@ function ToolBlock({
 
 function Answer({ i, children }: { i: number; children: ReactNode }) {
 	return (
-		<p className="step rounded-2xl bg-muted px-4 py-3 text-[15px] leading-relaxed" style={step(i)}>
+		<p className="step rounded-2xl bg-muted px-4 py-3 text-sm" style={step(i)}>
 			{children}
 		</p>
 	);
@@ -99,7 +99,7 @@ function BarChart({ i }: { i: number }) {
 				Titles by country
 			</figcaption>
 			<div className="mt-4 flex gap-3">
-				<div className="flex h-40 flex-col justify-between text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+				<div className="flex h-40 flex-col justify-between text-right font-mono text-xs text-muted-foreground tabular-nums">
 					{TICKS.map((tick) => (
 						<span key={tick} className="leading-none">
 							{tick.toLocaleString('en-US')}
@@ -128,7 +128,7 @@ function BarChart({ i }: { i: number }) {
 					</div>
 					<div className="mt-2 flex gap-[6%] px-[3%]">
 						{COUNTRIES.map((country) => (
-							<span key={country.name} className="flex-1 text-center text-[11px] leading-tight text-muted-foreground">
+							<span key={country.name} className="flex-1 text-center text-xs leading-tight text-muted-foreground">
 								{country.name}
 							</span>
 						))}
@@ -146,7 +146,7 @@ export function SqlAgentDemo() {
 				<Question>Which five countries have the most titles? Show a bar chart.</Question>
 				<Turn>
 					<ToolBlock i={1} icon={<Database size={14} />} name="run_sql_query">
-						<pre className="overflow-x-auto font-mono text-[13px] leading-relaxed">
+						<pre className="overflow-x-auto font-mono text-xs leading-5">
 							<code>
 								<span className="text-brand">SELECT</span> country, <span className="text-brand">COUNT</span>(*){' '}
 								<span className="text-brand">AS</span> titles{'\n'}
@@ -212,7 +212,7 @@ function Diagram({ i }: { i: number }) {
 		>
 			{TABLES.map((table) => (
 				<div key={table.name} className="overflow-hidden rounded-lg border border-border bg-panel">
-					<div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1.5 font-mono text-[13px] font-medium">
+					<div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-1.5 font-mono text-xs font-medium">
 						<Table2 size={13} />
 						{table.name}
 					</div>
@@ -247,7 +247,7 @@ export function SchemaAgentDemo() {
 				<Turn>
 					<Diagram i={1} />
 					<ToolBlock i={2} icon={<Wrench size={14} />} name="SQL to create it">
-						<pre className="overflow-x-auto font-mono text-[13px] leading-relaxed">
+						<pre className="overflow-x-auto font-mono text-xs leading-5">
 							<code>
 								<span className="text-brand">CREATE TABLE</span> loans ({'\n'}
 								{'  '}id <span className="text-brand">SERIAL PRIMARY KEY</span>,{'\n'}

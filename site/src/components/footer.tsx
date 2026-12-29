@@ -31,11 +31,11 @@ export function Footer() {
 		<footer className="border-t border-border bg-panel">
 			<div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:grid-cols-[1.4fr_1fr_1fr]">
 				<div>
-					<a href="#top" className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+					<a href="/" className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
 						<LogoMark size={24} />
 						QueryN
 					</a>
-					<p className="mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">
+					<p className="mt-3 max-w-xs text-sm text-muted-foreground">
 						Ask your database in plain words. Open source, and you run it yourself.
 					</p>
 				</div>

@@ -1,7 +1,8 @@
 # QueryN site
 
-The public page that shows what QueryN does. It is a static page: it has no
-backend and does not run the app.
+The public site that shows what QueryN does. It is static: it has no backend
+and does not run the app. It has two pages: the home page, and a page that says
+sign-in is off, which is where "Get started" leads.
 
 ```bash
 cd site
@@ -11,7 +12,11 @@ npm run build      # type-checks, then writes dist/
 ```
 
 The colours and radius in `src/styles.css` are copied from the app
-(`frontend/src/styles.css`). Change both together.
+(`frontend/src/styles.css`). Change both together. The site follows the
+device's light or dark setting.
+
+The font is Geist, kept in `public/fonts/` with its licence (SIL Open Font
+License).
 
 ## Deploying on Vercel
 
