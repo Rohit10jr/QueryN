@@ -387,8 +387,12 @@ const SECURITY_LEAD =
 /** How passwords, keys and your data are protected. True of both agents. */
 export function Security() {
 	return (
-		<section id="security" className="wrap section grid gap-x-16 gap-y-8 lg:grid-cols-[0.8fr_1.2fr]">
-			<SectionHead title="Security" lead={SECURITY_LEAD} />
+		// The list is on the left and the heading on the right: the FAQ below is
+		// the other way round, so the two do not read as one long section.
+		<section id="security" className="wrap section grid gap-x-16 gap-y-8 lg:grid-cols-[1.2fr_0.8fr]">
+			<div className="lg:order-2">
+				<SectionHead title="Security" lead={SECURITY_LEAD} />
+			</div>
 			<PointList points={SECURITY_POINTS} />
 		</section>
 	);
