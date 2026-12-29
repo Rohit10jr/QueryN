@@ -212,3 +212,21 @@ li {
 		padding-block: 112px;
 	}
 }
+
+/* The ER diagram drawing: the app's dotted canvas and its moving dashed links. */
+.er-canvas {
+	background-image: radial-gradient(var(--ring) 1px, transparent 1px);
+	background-size: 16px 16px;
+}
+@keyframes er-flow {
+	to {
+		stroke-dashoffset: -14;
+	}
+}
+.er-edge {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-dasharray: 4 3;
+	animation: er-flow 0.9s linear infinite;
+}
