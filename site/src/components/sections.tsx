@@ -376,26 +376,29 @@ const SECURITY_LEAD =
  */
 export function Security() {
 	return (
-		<Section id="security" title="Security" lead={SECURITY_LEAD}>
-			<Reveal delay={80} className="grid overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-2">
-				{SECURITY_POINTS.map((point, index) => (
-					<div
-						key={point.title}
-						className={`flex gap-4 border-border p-7 ${index % 2 === 1 ? 'sm:border-l' : ''} ${
-							index < 2 ? 'border-b' : 'max-sm:border-b max-sm:last:border-b-0'
-						}`}
-					>
-						<span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-tile">
-							{point.icon}
-						</span>
-						<div>
-							<h3 className="text-base font-medium">{point.title}</h3>
-							<p className="mt-1.5 text-sm text-muted-foreground">{point.text}</p>
+		// The same grey band as the section above; that one already drew the line between them.
+		<div className="border-b border-border bg-panel">
+			<Section id="security" title="Security" lead={SECURITY_LEAD}>
+				<Reveal delay={80} className="grid overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-2">
+					{SECURITY_POINTS.map((point, index) => (
+						<div
+							key={point.title}
+							className={`flex gap-4 border-border p-7 ${index % 2 === 1 ? 'sm:border-l' : ''} ${
+								index < 2 ? 'border-b' : 'max-sm:border-b max-sm:last:border-b-0'
+							}`}
+						>
+							<span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-tile">
+								{point.icon}
+							</span>
+							<div>
+								<h3 className="text-base font-medium">{point.title}</h3>
+								<p className="mt-1.5 text-sm text-muted-foreground">{point.text}</p>
+							</div>
 						</div>
-					</div>
-				))}
-			</Reveal>
-		</Section>
+					))}
+				</Reveal>
+			</Section>
+		</div>
 	);
 }
 
