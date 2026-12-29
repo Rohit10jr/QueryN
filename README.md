@@ -2,6 +2,8 @@
 
 Ask questions about your database in plain English, and design new schemas the same way.
 
+**Site:** [query-n.vercel.app](https://query-n.vercel.app), a tour of what QueryN does. It is not a hosted app: to use QueryN, run it yourself with the quick start below.
+
 QueryN has two streaming AI agents:
 
 - **SQL Agent** — answers natural-language questions about a connected database. It lists tables, inspects schemas, runs read-only SQL, and renders charts.
@@ -13,6 +15,7 @@ QueryN has two streaming AI agents:
 |---|---|---|
 | [`backend/`](backend/) | API and agents | Django 6, Django REST Framework, LangGraph, PostgreSQL + pgvector |
 | [`frontend/`](frontend/) | Web client | React 19, TypeScript, Vite, TanStack Router, Tailwind CSS |
+| [`site/`](site/) | Public site at [query-n.vercel.app](https://query-n.vercel.app) | React 19, TypeScript, Vite, Tailwind CSS |
 
 ## Quick start
 
