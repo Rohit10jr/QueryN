@@ -253,3 +253,30 @@ li {
 	background-clip: text;
 	color: transparent;
 }
+
+/*
+ * Scroll reveal. A block waits slightly low and invisible, then settles the
+ * first time it comes into view (see components/reveal.tsx). Only under .js,
+ * so the page is complete when scripts do not run.
+ */
+.js .reveal {
+	opacity: 0;
+	transform: translateY(20px);
+	transition:
+		opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+		transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.js .reveal[data-in='true'] {
+	opacity: 1;
+	transform: none;
+}
+/* The pictures play their steps when they come into view, not at page load. */
+.js .reveal:not([data-in='true']) :is(.step, .bar) {
+	animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+	.js .reveal {
+		transform: none;
+		transition: opacity 0.3s linear !important;
+	}
+}

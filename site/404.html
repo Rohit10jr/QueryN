@@ -29,6 +29,8 @@
         } catch (e) {}
         var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
         document.documentElement.classList.toggle('dark', dark);
+        // Lets the styles hide blocks that scripts will reveal on scroll.
+        document.documentElement.classList.add('js');
       })();
     </script>
   </head>

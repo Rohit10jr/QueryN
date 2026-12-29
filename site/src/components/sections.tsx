@@ -33,6 +33,7 @@ import {
 	TablesDrawing,
 } from './drawings';
 import { AppWindow } from './hero';
+import { Reveal } from './reveal';
 import { GithubIcon } from './logo';
 import { ButtonLink, Section, SectionHead } from './ui';
 
@@ -42,8 +43,13 @@ type Card = { title: string; text: string };
 function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode; fill?: boolean })[] }) {
 	return (
 		<div className="grid gap-5 md:grid-cols-3">
-			{cards.map((card) => (
-				<article key={card.title} className="overflow-hidden rounded-2xl border border-border bg-card">
+			{cards.map((card, index) => (
+				<Reveal
+					as="article"
+					key={card.title}
+					delay={index * 80}
+					className="overflow-hidden rounded-2xl border border-border bg-card"
+				>
 					<div
 						className={`flex h-56 items-center justify-center border-b border-border bg-panel ${card.fill ? '' : 'px-5'}`}
 						aria-hidden="true"
@@ -54,7 +60,7 @@ function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode; fill?: b
 						<h3 className="heading-6">{card.title}</h3>
 						<p className="mt-2 text-sm text-muted-foreground">{card.text}</p>
 					</div>
-				</article>
+				</Reveal>
 			))}
 		</div>
 	);
@@ -64,12 +70,12 @@ function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode; fill?: b
 function TextCards({ cards, columns }: { cards: (Card & { icon: ReactNode })[]; columns: 2 | 4 }) {
 	return (
 		<div className={`grid gap-5 sm:grid-cols-2 ${columns === 4 ? 'lg:grid-cols-4' : ''}`}>
-			{cards.map((card) => (
-				<article key={card.title} className="rounded-2xl border border-border bg-card p-6">
+			{cards.map((card, index) => (
+				<Reveal as="article" key={card.title} delay={index * 80} className="rounded-2xl border border-border bg-card p-6">
 					<span className="inline-flex size-9 items-center justify-center rounded-lg bg-muted">{card.icon}</span>
 					<h3 className="mt-4 text-base font-medium">{card.title}</h3>
 					<p className="mt-2 text-sm text-muted-foreground">{card.text}</p>
-				</article>
+				</Reveal>
 			))}
 		</div>
 	);
@@ -103,7 +109,12 @@ export function HowItWorks() {
 		<Section id="how" title="How it works" lead="From a question to an answer in four steps.">
 			<ol className="grid gap-8 sm:grid-cols-2">
 				{STEPS.map((step, index) => (
-					<li key={step.title} className="overflow-hidden rounded-2xl border border-border bg-card">
+					<Reveal
+						as="li"
+						key={step.title}
+						delay={(index % 2) * 80}
+						className="overflow-hidden rounded-2xl border border-border bg-card"
+					>
 						<div className="flex h-52 items-center justify-center border-b border-border bg-panel px-6" aria-hidden="true">
 							{step.drawing}
 						</div>
@@ -113,7 +124,7 @@ export function HowItWorks() {
 							</h3>
 							<p className="mt-2 text-sm text-muted-foreground">{step.text}</p>
 						</div>
-					</li>
+					</Reveal>
 				))}
 			</ol>
 		</Section>
@@ -130,6 +141,7 @@ export function SqlAgentFeatures() {
 				<div className="grid items-center gap-x-14 gap-y-10 lg:grid-cols-[1.25fr_0.75fr]">
 					<div className="lg:order-2">
 						<SectionHead title="SQL agent" lead="For data you already have, in a database or in a file." />
+						<Reveal delay={80}>
 						<p className="mt-8 text-sm text-muted-foreground">Works with</p>
 						<div className="mt-3 flex flex-wrap gap-2">
 							{SOURCES.map((name) => (
@@ -146,12 +158,13 @@ export function SqlAgentFeatures() {
 								</span>
 							))}
 						</div>
+						</Reveal>
 					</div>
-					<div className="min-w-0 lg:order-1">
+					<Reveal className="min-w-0 lg:order-1">
 						<AppWindow>
 							<SqlAgentDemo />
 						</AppWindow>
-					</div>
+					</Reveal>
 				</div>
 				<div className="mt-16">
 				<DrawingCards
@@ -205,11 +218,11 @@ export function SchemaAgent() {
 					title="Schema agent"
 					lead="For a database you are about to build. Describe it in a sentence; the agent designs the tables and writes the SQL to create them."
 				/>
-				<div className="min-w-0">
+				<Reveal className="min-w-0" delay={80}>
 					<AppWindow>
 						<SchemaAgentDemo />
 					</AppWindow>
-				</div>
+				</Reveal>
 			</div>
 			<div className="mt-16">
 				<DrawingCards
@@ -338,6 +351,7 @@ export function Security() {
 export function Closing() {
 	return (
 		<section className="wrap section text-center">
+			<Reveal>
 			<h2 className="heading-3">Ask your first question.</h2>
 			<p className="mx-auto mt-5 max-w-md text-base text-muted-foreground">
 				Clone the code, add a model key and start with the sample database.
@@ -354,6 +368,7 @@ export function Closing() {
 					<GithubIcon /> View on GitHub
 				</a>
 			</div>
+			</Reveal>
 		</section>
 	);
 }

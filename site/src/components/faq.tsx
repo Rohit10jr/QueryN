@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
+import { Reveal } from './reveal';
 import { SectionHead } from './ui';
 
 const QUESTIONS = [
@@ -41,7 +42,7 @@ export function Faq() {
 	return (
 		<section id="faq" className="wrap section grid gap-x-16 gap-y-8 lg:grid-cols-[0.8fr_1.2fr]">
 			<SectionHead title="FAQ" lead="The questions people ask first." />
-			<div className="border-t border-border">
+			<Reveal className="border-t border-border" delay={80}>
 				{QUESTIONS.map((item, index) => {
 					const isOpen = open === index;
 					return (
@@ -76,7 +77,7 @@ export function Faq() {
 						</div>
 					);
 				})}
-			</div>
+			</Reveal>
 		</section>
 	);
 }

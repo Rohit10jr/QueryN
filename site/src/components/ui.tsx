@@ -1,5 +1,7 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 
+import { Reveal } from './reveal';
+
 type ButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
 	variant?: 'primary' | 'outline';
 	size?: 'md' | 'lg';
@@ -23,10 +25,10 @@ export function ButtonLink({ variant = 'primary', size = 'md', className = '', .
 /** A section's heading and the line under it. */
 export function SectionHead({ title, lead }: { title: string; lead?: string }) {
 	return (
-		<div className="max-w-2xl">
+		<Reveal className="max-w-2xl">
 			<h2 className="heading-4">{title}</h2>
 			{lead ? <p className="mt-3 text-base text-muted-foreground">{lead}</p> : null}
-		</div>
+		</Reveal>
 	);
 }
 
