@@ -58,12 +58,6 @@ Run `npm run lint`, `npm run build` and `npm run test:e2e` before opening a pull
 
 `npm run test:e2e` starts the dev server and drives the main flows in Chromium: sign up, email verification, log in, a SQL agent question, chat history, connections, a schema project and the settings pages. Every `/api` request is answered from `e2e/fixtures/`, so no backend, database or API key is needed. The first run needs a browser: `npx playwright install chromium`.
 
-Set `EVIDENCE_DIR` to also save one screenshot per screen, named `<screen>--<role>.png`:
-
-```bash
-EVIDENCE_DIR=../docs/evidence/<work-item> npm run test:e2e
-```
-
 ## Project layout
 
 ```
