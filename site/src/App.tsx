@@ -2,7 +2,7 @@ import { Faq } from './components/faq';
 import { Footer } from './components/footer';
 import { Hero } from './components/hero';
 import { Nav } from './components/nav';
-import { BothAgents, Closing, HowItWorks, SchemaAgent, SqlAgentFeatures } from './components/sections';
+import { BothAgents, Closing, HowItWorks, SchemaAgent, Security, SqlAgentFeatures } from './components/sections';
 
 export function App() {
 	return (
@@ -20,6 +20,7 @@ export function App() {
 				<SqlAgentFeatures />
 				<SchemaAgent />
 				<BothAgents />
+				<Security />
 				<Faq />
 				<Closing />
 			</main>

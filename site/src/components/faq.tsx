@@ -13,6 +13,10 @@ const QUESTIONS = [
 		a: 'No. Every query is checked before it runs and only queries that read data are allowed. For extra safety, connect with a database user that has read-only rights.',
 	},
 	{
+		q: 'How are my passwords and keys stored?',
+		a: 'Encrypted. Saved database connections and model provider keys are encrypted before they are stored, with a key that only your server holds. A saved password is never sent back to the browser.',
+	},
+	{
 		q: 'What does the model see?',
 		a: 'The names of your tables and columns, the query, and the first rows of each result so it can describe them. All of that goes to the model provider you chose, with your own key.',
 	},

@@ -3,14 +3,17 @@ import {
 	Brain,
 	Database,
 	Download,
+	EyeOff,
 	FileSpreadsheet,
 	FolderClosed,
 	KeyRound,
 	Languages,
 	ListChecks,
+	Lock,
 	MessagesSquare,
 	PencilLine,
 	Repeat,
+	ShieldCheck,
 	Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -292,6 +295,43 @@ export function BothAgents() {
 				/>
 			</Section>
 		</div>
+	);
+}
+
+/** How passwords, keys and your data are protected. True of both agents. */
+export function Security() {
+	return (
+		<Section
+			id="security"
+			title="Security"
+			lead="Your database password and your model keys are the most sensitive things QueryN holds. Here is how it treats them."
+		>
+			<TextCards
+				columns={4}
+				cards={[
+					{
+						icon: <Lock size={18} />,
+						title: 'Passwords stored encrypted',
+						text: 'Saved database connections are encrypted before they are stored, with a key that only your server holds.',
+					},
+					{
+						icon: <KeyRound size={18} />,
+						title: 'Model keys stored encrypted',
+						text: 'The provider keys an admin saves are encrypted the same way.',
+					},
+					{
+						icon: <EyeOff size={18} />,
+						title: 'Passwords stay on the server',
+						text: 'A saved connection is shown with its password replaced by ***. The password is never sent back to the browser.',
+					},
+					{
+						icon: <ShieldCheck size={18} />,
+						title: 'Read-only, twice',
+						text: 'Each query is checked before it runs. On PostgreSQL, MySQL and SQLite the database session is set to read-only as well.',
+					},
+				]}
+			/>
+		</Section>
 	);
 }
 
