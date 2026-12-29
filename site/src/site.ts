@@ -9,7 +9,7 @@ export const SIGN_IN_URL = '/login.html';
 
 export const NAV_LINKS = [
 	{ label: 'How it works', href: '/#how' },
-	{ label: 'Features', href: '/#features' },
+	{ label: 'SQL agent', href: '/#sql' },
 	{ label: 'Schema agent', href: '/#schema' },
 	{ label: 'FAQ', href: '/#faq' },
 ];
