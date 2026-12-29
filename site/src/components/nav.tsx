@@ -45,14 +45,35 @@ function useCurrentSection() {
 	return current;
 }
 
+/** True once the page has moved off the very top. */
+function useScrolled() {
+	const [scrolled, setScrolled] = useState(false);
+
+	useEffect(() => {
+		const update = () => setScrolled(window.scrollY > 4);
+		update();
+		window.addEventListener('scroll', update, { passive: true });
+		return () => window.removeEventListener('scroll', update);
+	}, []);
+
+	return scrolled;
+}
+
 export function Nav() {
 	const [open, setOpen] = useState(false);
 	const { dark, toggle } = useTheme();
 	const current = useCurrentSection();
+	// The line under the header separates it from the page passing beneath, so
+	// it is only drawn once there is something beneath. The open menu needs it too.
+	const scrolled = useScrolled();
 	const isCurrent = (href: string) => href.split('#')[1] === current;
 
 	return (
-		<header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
+		<header
+			className={`sticky top-0 z-40 border-b bg-background/85 backdrop-blur transition-colors duration-200 ${
+				scrolled || open ? 'border-border' : 'border-transparent'
+			}`}
+		>
 			{/* Three columns, so the links sit in the middle whatever the sides hold. */}
 			<div className="wrap grid h-18 grid-cols-[1fr_auto_1fr] items-center gap-6">
 				<a href="/" className="justify-self-start" aria-label="QueryN home">
