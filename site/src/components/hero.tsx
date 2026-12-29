@@ -1,15 +1,11 @@
-import { ArrowDown, ArrowRight } from 'lucide-react';
+import { ArrowRight, Database, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
-
-import { SIGN_IN_URL } from '../site';
-import { SqlAgentDemo } from './demo';
-import { ButtonLink } from './ui';
 
 /** The frame the product pictures sit in: a plain app window. */
 export function AppWindow({ children }: { children: ReactNode }) {
 	return (
 		<div className="overflow-hidden rounded-2xl border border-border bg-panel text-left shadow-xl shadow-black/5">
-			<div className="flex items-center gap-1.5 border-b border-border bg-card px-4 py-2.5" >
+			<div className="flex items-center gap-1.5 border-b border-border bg-card px-4 py-2.5">
 				<span className="size-2.5 rounded-full bg-muted" />
 				<span className="size-2.5 rounded-full bg-muted" />
 				<span className="size-2.5 rounded-full bg-muted" />
@@ -23,32 +19,59 @@ export function AppWindow({ children }: { children: ReactNode }) {
 	);
 }
 
+const AGENTS = [
+	{
+		href: '#sql',
+		icon: <Database size={20} />,
+		label: 'SQL agent',
+		title: 'Ask your data',
+		line: 'Ask about a database or a spreadsheet. Get the SQL, the rows, and a chart.',
+		link: 'See the SQL agent',
+	},
+	{
+		href: '#schema',
+		icon: <Wrench size={20} />,
+		label: 'Schema agent',
+		title: 'Design a schema',
+		line: 'Describe the database you need. Get the tables, the diagram, and the SQL to create it.',
+		link: 'See the Schema agent',
+	},
+];
+
 export function Hero() {
 	return (
-		<section className="wrap pt-20 sm:pt-28">
+		<section className="wrap pt-20 pb-6 sm:pt-28">
 			<div className="mx-auto max-w-3xl text-center">
-				<h1 className="heading-1">Ask your database in plain words.</h1>
+				<h1 className="heading-1">
+					Talk to your database.
+					<br />
+					Design your next one.
+				</h1>
 				<p className="mx-auto mt-6 max-w-xl text-base text-muted-foreground">
-					QueryN writes the SQL, runs it and shows you the rows and a chart. Open source, and it runs on your
-					own machine with your own model keys.
+					Ask questions about your data in plain words, or describe a new database and get the tables and the
+					SQL. Open source, and it runs on your own machine with your own model keys.
 				</p>
-				<div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-					<ButtonLink href={SIGN_IN_URL} size="lg">
-						Get started <ArrowRight size={16} />
-					</ButtonLink>
-					<a
-						href="#how"
-						className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-					>
-						See how it works <ArrowDown size={14} />
-					</a>
-				</div>
 			</div>
 
-			<div className="mx-auto mt-14 max-w-3xl">
-				<AppWindow>
-					<SqlAgentDemo />
-				</AppWindow>
+			<div className="mx-auto mt-12 grid max-w-3xl gap-5 sm:grid-cols-2">
+				{AGENTS.map((agent) => (
+					<a
+						key={agent.href}
+						href={agent.href}
+						className="group flex flex-col rounded-2xl border border-border bg-card p-6 transition hover:border-ring hover:shadow-lg hover:shadow-black/5"
+					>
+						<span className="flex items-center gap-3">
+							<span className="inline-flex size-10 items-center justify-center rounded-xl bg-muted">{agent.icon}</span>
+							<span className="text-sm font-medium text-muted-foreground">{agent.label}</span>
+						</span>
+						<span className="heading-6 mt-5 block">{agent.title}</span>
+						<span className="mt-2 block text-sm text-muted-foreground">{agent.line}</span>
+						<span className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium">
+							{agent.link}
+							<ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
+						</span>
+					</a>
+				))}
 			</div>
 		</section>
 	);
