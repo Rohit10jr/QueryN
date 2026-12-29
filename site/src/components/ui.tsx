@@ -43,7 +43,7 @@ export function Section({
 	children: ReactNode;
 }) {
 	return (
-		<section id={id} className="mx-auto w-full max-w-6xl px-5 py-20">
+		<section id={id} className="wrap section">
 			<SectionHead title={title} lead={lead} />
 			<div className="mt-10">{children}</div>
 		</section>
