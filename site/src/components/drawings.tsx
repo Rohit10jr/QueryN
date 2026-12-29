@@ -1,5 +1,4 @@
 import {
-	ArrowDown,
 	ArrowUp,
 	Ban,
 	Check,
@@ -127,54 +126,37 @@ export function AnswerDrawing() {
 
 // ── SQL agent features ──────────────────────────────────────────────────
 
+const SOURCE_TYPES = [
+	{ icon: <Database size={14} />, label: 'Database', hint: 'PostgreSQL, MySQL, …' },
+	{ icon: <Database size={14} />, label: 'SQLite file', hint: '.sqlite / .db' },
+	{ icon: <FileSpreadsheet size={14} />, label: 'CSV file', hint: 'One table' },
+	{ icon: <FileSpreadsheet size={14} />, label: 'Excel file', hint: 'One table per sheet', picked: true },
+];
+
+/** The choice of source in the app's "add a connection" form, with one picked. */
 export function FilesDrawing() {
-	const cell = 'px-2.5 py-1 font-mono text-xs';
 	return (
-		<div className="flex w-full flex-col items-center gap-1.5">
-			<div className="w-full rounded-lg border border-border bg-card">
-				<div className="flex items-center gap-2.5 px-3 py-2">
-					<span className="inline-flex size-7 items-center justify-center rounded-md bg-emerald-600/10 text-emerald-600">
-						<FileSpreadsheet size={15} />
+		<ul className="w-full space-y-1.5">
+			{SOURCE_TYPES.map((source) => (
+				<li
+					key={source.label}
+					className={`flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2 ${
+						source.picked ? 'border-ring shadow-sm' : 'border-border'
+					}`}
+				>
+					<span
+						className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
+							source.picked ? 'border-brand' : 'border-ring'
+						}`}
+					>
+						{source.picked ? <span className="size-1.5 rounded-full bg-brand" /> : null}
 					</span>
-					<span className="text-xs font-medium">budget-2026.xlsx</span>
-					<span className="ml-auto text-xs text-muted-foreground">48 KB</span>
-				</div>
-				<div className="flex gap-1 border-t border-border px-2 pt-1.5 text-xs">
-					<span className="rounded-t-md border border-b-0 border-border bg-panel px-2.5 py-0.5 font-medium">income</span>
-					<span className="px-2.5 py-0.5 text-muted-foreground">costs</span>
-					<span className="px-2.5 py-0.5 text-muted-foreground">plan</span>
-				</div>
-			</div>
-			<ArrowDown size={14} className="text-muted-foreground" />
-			{/* One sheet as a table; the other two sit behind it. */}
-			<div className="relative w-[92%]">
-				<span className="absolute inset-x-4 -bottom-2.5 h-6 rounded-lg border border-border bg-card" />
-				<span className="absolute inset-x-2 -bottom-1.5 h-6 rounded-lg border border-border bg-card" />
-				<div className="relative overflow-hidden rounded-lg border border-border bg-card">
-				<table className="w-full text-left">
-					<thead>
-						<tr className="bg-muted">
-							<th className={`${cell} font-medium`}>
-								<Table2 size={11} className="mr-1.5 inline text-muted-foreground" />
-								income
-							</th>
-							<th className={`${cell} text-right font-normal text-muted-foreground`}>3 tables</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr className="border-t border-border">
-							<td className={cell}>January</td>
-							<td className={`${cell} text-right tabular-nums`}>84,200</td>
-						</tr>
-						<tr className="border-t border-border">
-							<td className={cell}>February</td>
-							<td className={`${cell} text-right tabular-nums`}>91,750</td>
-						</tr>
-					</tbody>
-				</table>
-				</div>
-			</div>
-		</div>
+					<span className="text-muted-foreground">{source.icon}</span>
+					<span className="text-xs font-medium whitespace-nowrap">{source.label}</span>
+					<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">{source.hint}</span>
+				</li>
+			))}
+		</ul>
 	);
 }
 
