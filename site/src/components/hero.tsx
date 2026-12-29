@@ -40,7 +40,8 @@ const AGENTS = [
 
 export function Hero() {
 	return (
-		<section className="wrap pt-20 pb-6 sm:pt-28">
+		<section className="wrap relative pt-20 pb-6 sm:pt-28">
+			<div aria-hidden className="hero-dots" />
 			<div className="mx-auto max-w-3xl text-center">
 				<h1 className="heading-1">
 					Talk to your database.

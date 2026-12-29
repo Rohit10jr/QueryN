@@ -285,3 +285,17 @@ li {
 		transition: opacity 0.3s linear !important;
 	}
 }
+
+/* A faint dotted field behind the title, fading out before the cards. */
+.hero-dots {
+	position: absolute;
+	inset: -72px 0 auto;
+	height: 460px;
+	z-index: -1;
+	pointer-events: none;
+	background-image: radial-gradient(var(--ring) 1px, transparent 1px);
+	background-size: 20px 20px;
+	background-position: center top;
+	opacity: 0.55;
+	mask-image: radial-gradient(ellipse 620px 300px at 50% 38%, black 20%, transparent 100%);
+}
