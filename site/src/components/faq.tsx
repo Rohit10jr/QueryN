@@ -26,7 +26,7 @@ const QUESTIONS = [
 	},
 	{
 		q: 'Which databases and files does it work with?',
-		a: 'PostgreSQL, MySQL, SQL Server and Snowflake databases, and uploaded CSV, Excel and SQLite files.',
+		a: 'PostgreSQL, MySQL and SQL Server databases, and uploaded CSV, Excel and SQLite files.',
 	},
 	{
 		q: 'What does it cost?',

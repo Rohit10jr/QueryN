@@ -1,7 +1,7 @@
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 
-import { GITHUB_URL, NAV_LINKS, SIGN_IN_URL } from '../site';
+import { GITHUB_URL, NAV_LINKS, NEW_TAB, SIGN_IN_URL } from '../site';
 import { GithubIcon, Wordmark } from './logo';
 import { ButtonLink } from './ui';
 
@@ -27,6 +27,7 @@ export function Nav() {
 				<div className="col-start-3 flex items-center gap-5 justify-self-end">
 					<a
 						href={GITHUB_URL}
+						{...NEW_TAB}
 						className="hidden items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground sm:flex"
 					>
 						<GithubIcon /> GitHub
@@ -59,7 +60,11 @@ export function Nav() {
 							{link.label}
 						</a>
 					))}
-					<a href={GITHUB_URL} className="flex items-center gap-2 rounded-md px-2 py-2.5 text-base hover:bg-muted">
+					<a
+						href={GITHUB_URL}
+						{...NEW_TAB}
+						className="flex items-center gap-2 rounded-md px-2 py-2.5 text-base hover:bg-muted"
+					>
 						<GithubIcon /> GitHub
 					</a>
 					<ButtonLink href={SIGN_IN_URL} size="lg" className="mt-3 w-full">

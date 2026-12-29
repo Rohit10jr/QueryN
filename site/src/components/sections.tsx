@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { GITHUB_URL, SIGN_IN_URL } from '../site';
+import { GITHUB_URL, NEW_TAB, SIGN_IN_URL } from '../site';
 import { SchemaAgentDemo, SqlAgentDemo } from './demo';
 import {
 	AgentPickerDrawing,
@@ -120,7 +120,7 @@ export function HowItWorks() {
 	);
 }
 
-const SOURCES = ['PostgreSQL', 'MySQL', 'SQL Server', 'Snowflake', 'SQLite', 'CSV', 'Excel'];
+const SOURCES = ['PostgreSQL', 'MySQL', 'SQL Server', 'SQLite', 'CSV', 'Excel'];
 
 /** The first agent: its picture beside its heading, then what it gives you. */
 export function SqlAgentFeatures() {
@@ -348,6 +348,7 @@ export function Closing() {
 				</ButtonLink>
 				<a
 					href={GITHUB_URL}
+					{...NEW_TAB}
 					className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
 				>
 					<GithubIcon /> View on GitHub
