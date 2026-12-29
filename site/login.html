@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/queryn-logo-plain.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/queryn-favicon.svg" />
+    <link rel="apple-touch-icon" href="/queryn-logo-plain.png" />
+    <meta
+      name="description"
+      content="QueryN answers questions about your database in plain words, with the SQL, the rows and a chart. Open source, and you run it yourself."
+    />
+    <meta property="og:title" content="QueryN: ask your database in plain words" />
+    <meta
+      property="og:description"
+      content="Ask a question, get the SQL, the rows and a chart. Open source, and you run it yourself."
+    />
+    <meta property="og:type" content="website" />
+    <title>Sign in to QueryN</title>
+    <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Follow the device's light or dark setting.
+      (function () {
+        var dark = matchMedia('(prefers-color-scheme: dark)');
+        function apply() {
+          document.documentElement.classList.toggle('dark', dark.matches);
+        }
+        dark.addEventListener('change', apply);
+        apply();
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/login.tsx"></script>
+  </body>
+</html>
