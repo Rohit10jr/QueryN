@@ -16,8 +16,10 @@ function NotFound() {
 					<Wordmark />
 				</a>
 				<div className="mt-8 rounded-2xl border border-border bg-card p-8">
-					<p className="font-mono text-sm text-brand">404</p>
-					<h1 className="heading-6 mt-3">Page not found</h1>
+					<h1>
+						<span className="heading-1 block">404</span>
+						<span className="heading-6 mt-3 block text-muted-foreground">Page not found</span>
+					</h1>
 					<ButtonLink href="/" size="lg" className="mt-8 w-full">
 						<ArrowLeft size={16} /> Back to home
 					</ButtonLink>
