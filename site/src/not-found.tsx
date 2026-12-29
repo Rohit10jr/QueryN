@@ -16,8 +16,7 @@ function NotFound() {
 					<Wordmark />
 				</a>
 				<div className="mt-8 rounded-2xl border border-border bg-card p-8">
-					<p className="font-mono text-sm text-brand">404</p>
-					<h1 className="heading-6 mt-3">This page doesn't exist</h1>
+					<h1 className="heading-6">Page not found</h1>
 					<p className="mt-3 text-sm text-muted-foreground">
 						The address may be mistyped, or the page may have moved. The home page has everything QueryN does.
 					</p>
