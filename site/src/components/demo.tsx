@@ -9,6 +9,9 @@ import type { CSSProperties, ReactNode } from 'react';
 
 const step = (i: number) => ({ '--i': i }) as CSSProperties;
 
+/** A SQL keyword, in the blue the app's editor uses. */
+const K = ({ children }: { children: ReactNode }) => <span className="text-brand">{children}</span>;
+
 function Question({ children }: { children: ReactNode }) {
 	return (
 		<div className="step flex justify-end" style={step(0)}>
@@ -150,17 +153,15 @@ export function SqlAgentDemo() {
 					<ToolBlock i={1} icon={<Database size={14} />} name="run_sql_query">
 						<pre className="overflow-x-auto font-mono text-xs leading-5">
 							<code>
-								<span className="text-brand">SELECT</span> p.category, <span className="text-brand">SUM</span>
-								(o.amount) <span className="text-brand">AS</span> revenue{'\n'}
-								<span className="text-brand">FROM</span> orders o <span className="text-brand">JOIN</span> products p{' '}
-								<span className="text-brand">ON</span> p.id = o.product_id{'\n'}
-								<span className="text-brand">WHERE</span> o.ordered_on &gt;= date_trunc('quarter', now()) -
-								interval '3 months'{'\n'}
+								<K>SELECT</K> p.category, <K>SUM</K>(o.amount) <K>AS</K> revenue{'\n'}
+								<K>FROM</K> orders o{'\n'}
+								<K>JOIN</K> products p <K>ON</K> p.id = o.product_id{'\n'}
+								<K>WHERE</K> o.ordered_on &gt;= date_trunc('quarter', now()){'\n'}
+								{'                      '}- <K>interval</K> '3 months'{'\n'}
 								{'  '}
-								<span className="text-brand">AND</span> o.ordered_on &lt; date_trunc('quarter', now()){'\n'}
-								<span className="text-brand">GROUP BY</span> p.category{'\n'}
-								<span className="text-brand">ORDER BY</span> revenue <span className="text-brand">DESC</span>{' '}
-								<span className="text-brand">LIMIT</span> 5;
+								<K>AND</K> o.ordered_on &lt; date_trunc('quarter', now()){'\n'}
+								<K>GROUP BY</K> p.category{'\n'}
+								<K>ORDER BY</K> revenue <K>DESC</K> <K>LIMIT</K> 5;
 							</code>
 						</pre>
 					</ToolBlock>
