@@ -9,11 +9,14 @@ import { ButtonLink } from './ui';
 export function AppWindow({ children }: { children: ReactNode }) {
 	return (
 		<div className="overflow-hidden rounded-2xl border border-border bg-panel text-left shadow-xl shadow-black/5">
-			<div className="flex items-center gap-1.5 border-b border-border bg-card px-4 py-2.5" aria-hidden="true">
+			<div className="flex items-center gap-1.5 border-b border-border bg-card px-4 py-2.5" >
 				<span className="size-2.5 rounded-full bg-muted" />
 				<span className="size-2.5 rounded-full bg-muted" />
 				<span className="size-2.5 rounded-full bg-muted" />
 				<span className="ml-3 text-xs text-muted-foreground">QueryN</span>
+				<span className="ml-auto rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">
+					Example
+				</span>
 			</div>
 			{children}
 		</div>
@@ -22,7 +25,7 @@ export function AppWindow({ children }: { children: ReactNode }) {
 
 export function Hero() {
 	return (
-		<section className="mx-auto w-full max-w-6xl px-5 pt-20 pb-10 sm:pt-24">
+		<section className="wrap pt-20 sm:pt-28">
 			<div className="mx-auto max-w-3xl text-center">
 				<h1 className="heading-1">Ask your database in plain words.</h1>
 				<p className="mx-auto mt-6 max-w-xl text-base text-muted-foreground">
@@ -46,9 +49,6 @@ export function Hero() {
 				<AppWindow>
 					<SqlAgentDemo />
 				</AppWindow>
-				<p className="mt-3 text-center text-xs text-muted-foreground">
-					An illustration of the app, using its sample database.
-				</p>
 			</div>
 		</section>
 	);

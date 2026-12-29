@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from 'react';
 /**
  * Hand-built pictures of the two agents at work, drawn with the app's own
  * shapes: the navy question bubble, the tool blocks, the chart, the answer.
- * The data is an illustration, in the shape of the Netflix sample database.
+ * The questions and the data are examples, made up for the picture.
  */
 
 const step = (i: number) => ({ '--i': i }) as CSSProperties;
@@ -82,27 +82,29 @@ function Turn({ children }: { children: ReactNode }) {
 	);
 }
 
-const COUNTRIES = [
-	{ name: 'United States', titles: 2818 },
-	{ name: 'India', titles: 972 },
-	{ name: 'United Kingdom', titles: 419 },
-	{ name: 'Japan', titles: 245 },
-	{ name: 'South Korea', titles: 199 },
+const CATEGORIES = [
+	{ name: 'Electronics', revenue: 412 },
+	{ name: 'Home', revenue: 286 },
+	{ name: 'Apparel', revenue: 231 },
+	{ name: 'Beauty', revenue: 148 },
+	{ name: 'Toys', revenue: 97 },
 ];
-const TICKS = [3000, 2000, 1000, 0];
+const TOP = 450;
+const TICKS = [450, 300, 150, 0];
+const dollars = (thousands: number) => (thousands ? `$${thousands}k` : '$0');
 
 function BarChart({ i }: { i: number }) {
 	return (
 		<figure className="step rounded-xl border border-border bg-card p-4" style={step(i)}>
 			<figcaption className="flex items-center gap-2 text-sm font-medium">
 				<ChartColumn size={15} className="text-muted-foreground" />
-				Titles by country
+				Revenue by category, last quarter
 			</figcaption>
 			<div className="mt-4 flex gap-3">
 				<div className="flex h-40 flex-col justify-between text-right font-mono text-xs text-muted-foreground tabular-nums">
 					{TICKS.map((tick) => (
 						<span key={tick} className="leading-none">
-							{tick.toLocaleString('en-US')}
+							{dollars(tick)}
 						</span>
 					))}
 				</div>
@@ -116,20 +118,20 @@ function BarChart({ i }: { i: number }) {
 							/>
 						))}
 						<div className="absolute inset-0 flex items-end gap-[6%] px-[3%]">
-							{COUNTRIES.map((country, n) => (
+							{CATEGORIES.map((category, n) => (
 								<div
-									key={country.name}
+									key={category.name}
 									className="bar flex-1 rounded-t-md bg-brand"
-									style={{ height: `${(country.titles / 3000) * 100}%`, '--i': i, '--n': n } as CSSProperties}
-									title={`${country.name}: ${country.titles.toLocaleString('en-US')}`}
+									style={{ height: `${(category.revenue / TOP) * 100}%`, '--i': i, '--n': n } as CSSProperties}
+									title={`${category.name}: ${dollars(category.revenue)}`}
 								/>
 							))}
 						</div>
 					</div>
 					<div className="mt-2 flex gap-[6%] px-[3%]">
-						{COUNTRIES.map((country) => (
-							<span key={country.name} className="flex-1 text-center text-xs leading-tight text-muted-foreground">
-								{country.name}
+						{CATEGORIES.map((category) => (
+							<span key={category.name} className="flex-1 text-center text-xs leading-tight text-muted-foreground">
+								{category.name}
 							</span>
 						))}
 					</div>
@@ -143,24 +145,29 @@ export function SqlAgentDemo() {
 	return (
 		<>
 			<div className="space-y-4 p-4 sm:p-6">
-				<Question>Which five countries have the most titles? Show a bar chart.</Question>
+				<Question>Which product categories brought in the most revenue last quarter? Show a bar chart.</Question>
 				<Turn>
 					<ToolBlock i={1} icon={<Database size={14} />} name="run_sql_query">
 						<pre className="overflow-x-auto font-mono text-xs leading-5">
 							<code>
-								<span className="text-brand">SELECT</span> country, <span className="text-brand">COUNT</span>(*){' '}
-								<span className="text-brand">AS</span> titles{'\n'}
-								<span className="text-brand">FROM</span> netflix_shows{'\n'}
-								<span className="text-brand">GROUP BY</span> country{'\n'}
-								<span className="text-brand">ORDER BY</span> titles <span className="text-brand">DESC</span>{' '}
+								<span className="text-brand">SELECT</span> p.category, <span className="text-brand">SUM</span>
+								(o.amount) <span className="text-brand">AS</span> revenue{'\n'}
+								<span className="text-brand">FROM</span> orders o <span className="text-brand">JOIN</span> products p{' '}
+								<span className="text-brand">ON</span> p.id = o.product_id{'\n'}
+								<span className="text-brand">WHERE</span> o.ordered_on &gt;= date_trunc('quarter', now()) -
+								interval '3 months'{'\n'}
+								{'  '}
+								<span className="text-brand">AND</span> o.ordered_on &lt; date_trunc('quarter', now()){'\n'}
+								<span className="text-brand">GROUP BY</span> p.category{'\n'}
+								<span className="text-brand">ORDER BY</span> revenue <span className="text-brand">DESC</span>{' '}
 								<span className="text-brand">LIMIT</span> 5;
 							</code>
 						</pre>
 					</ToolBlock>
 					<BarChart i={2} />
 					<Answer i={3}>
-						The United States leads with 2,818 titles, almost three times India's 972. The United Kingdom, Japan
-						and South Korea follow.
+						Electronics brought in the most last quarter: $412,000, about a third of the revenue from the top
+						five. Home and Apparel follow, and Toys is the smallest at $97,000.
 					</Answer>
 				</Turn>
 			</div>
@@ -168,7 +175,7 @@ export function SqlAgentDemo() {
 				placeholder="Ask a question about your data..."
 				chips={[
 					{ icon: <Database size={13} />, label: 'SQL Agent' },
-					{ icon: <Table2 size={13} />, label: 'Netflix (sample)' },
+					{ icon: <Table2 size={13} />, label: 'Sales' },
 					{ icon: <Sparkles size={13} />, label: 'Your model' },
 				]}
 			/>
@@ -243,7 +250,7 @@ export function SchemaAgentDemo() {
 	return (
 		<>
 			<div className="space-y-4 p-4 sm:p-6">
-				<Question>A small library: members borrow books and each loan has a due date.</Question>
+				<Question>Create a database schema for a small library: members, books, and loans with a due date.</Question>
 				<Turn>
 					<Diagram i={1} />
 					<ToolBlock i={2} icon={<Wrench size={14} />} name="SQL to create it">
