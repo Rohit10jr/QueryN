@@ -1,12 +1,14 @@
-import { Menu, X } from 'lucide-react';
+import { Menu, Moon, Sun, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { GITHUB_URL, NAV_LINKS, NEW_TAB, SIGN_IN_URL } from '../site';
 import { GithubIcon, Wordmark } from './logo';
+import { useTheme } from './theme';
 import { ButtonLink } from './ui';
 
 export function Nav() {
 	const [open, setOpen] = useState(false);
+	const { dark, toggle } = useTheme();
 
 	return (
 		<header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
@@ -24,7 +26,17 @@ export function Nav() {
 					))}
 				</nav>
 
-				<div className="col-start-3 flex items-center gap-5 justify-self-end">
+				<div className="col-start-3 flex items-center gap-4 justify-self-end">
+					{/* Quiet on purpose: an icon the size of the text beside it, no border. */}
+					<button
+						type="button"
+						onClick={toggle}
+						aria-label={dark ? 'Use the light theme' : 'Use the dark theme'}
+						title={dark ? 'Light theme' : 'Dark theme'}
+						className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
+					>
+						{dark ? <Sun size={16} /> : <Moon size={16} />}
+					</button>
 					<a
 						href={GITHUB_URL}
 						{...NEW_TAB}

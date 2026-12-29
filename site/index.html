@@ -19,14 +19,15 @@
     <title>QueryN: ask your database in plain words</title>
     <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
-      // Follow the device's light or dark setting.
+      // Set the theme before the page paints: the visitor's choice if they
+      // made one with the switch, otherwise the device's setting.
       (function () {
-        var dark = matchMedia('(prefers-color-scheme: dark)');
-        function apply() {
-          document.documentElement.classList.toggle('dark', dark.matches);
-        }
-        dark.addEventListener('change', apply);
-        apply();
+        var saved = null;
+        try {
+          saved = localStorage.getItem('queryn-site-theme');
+        } catch (e) {}
+        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', dark);
       })();
     </script>
   </head>

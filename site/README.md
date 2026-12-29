@@ -13,7 +13,8 @@ npm run build      # type-checks, then writes dist/
 
 The colours and radius in `src/styles.css` are copied from the app
 (`frontend/src/styles.css`). Change both together. The site follows the
-device's light or dark setting.
+device's light or dark setting until the visitor uses the switch in the header;
+their choice is then kept in the browser.
 
 The font is Geist, kept in `public/fonts/` with its licence (SIL Open Font
 License).
