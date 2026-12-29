@@ -1,7 +1,7 @@
 [project]
 name = "django-sqlagent"
 version = "1.0.0"
-description = "Add your description here"
+description = "Ask questions about your database in plain English and design new schemas the same way."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
