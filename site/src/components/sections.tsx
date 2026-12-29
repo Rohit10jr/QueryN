@@ -111,22 +111,6 @@ function TextCards({
 	);
 }
 
-/** The same points as a list: one row each, a line between rows. */
-function PointList({ points }: { points: TextCard[] }) {
-	return (
-		<Reveal as="div" delay={80} className="border-t border-border">
-			{points.map((point) => (
-				<div key={point.title} className="flex gap-4 border-b border-border py-5">
-					<span className="mt-0.5 shrink-0 text-muted-foreground">{point.icon}</span>
-					<div>
-						<h3 className="text-base font-medium">{point.title}</h3>
-						<p className="mt-1 text-sm text-muted-foreground">{point.text}</p>
-					</div>
-				</div>
-			))}
-		</Reveal>
-	);
-}
 
 const STEPS = [
 	{
@@ -385,16 +369,33 @@ const SECURITY_LEAD =
 	'Your database password and your model keys are the most sensitive things QueryN holds. Here is how it treats them.';
 
 /** How passwords, keys and your data are protected. True of both agents. */
+/**
+ * How passwords, keys and your data are protected. True of both agents.
+ * One panel for the whole topic, its four points divided by lines: it reads
+ * as one statement with four parts, and looks nothing like the FAQ below.
+ */
 export function Security() {
 	return (
-		// The list is on the left and the heading on the right: the FAQ below is
-		// the other way round, so the two do not read as one long section.
-		<section id="security" className="wrap section grid gap-x-16 gap-y-8 lg:grid-cols-[1.2fr_0.8fr]">
-			<div className="lg:order-2">
-				<SectionHead title="Security" lead={SECURITY_LEAD} />
-			</div>
-			<PointList points={SECURITY_POINTS} />
-		</section>
+		<Section id="security" title="Security" lead={SECURITY_LEAD}>
+			<Reveal delay={80} className="grid overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-2">
+				{SECURITY_POINTS.map((point, index) => (
+					<div
+						key={point.title}
+						className={`flex gap-4 border-border p-7 ${index % 2 === 1 ? 'sm:border-l' : ''} ${
+							index < 2 ? 'border-b' : 'max-sm:border-b max-sm:last:border-b-0'
+						}`}
+					>
+						<span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-tile">
+							{point.icon}
+						</span>
+						<div>
+							<h3 className="text-base font-medium">{point.title}</h3>
+							<p className="mt-1.5 text-sm text-muted-foreground">{point.text}</p>
+						</div>
+					</div>
+				))}
+			</Reveal>
+		</Section>
 	);
 }
 
