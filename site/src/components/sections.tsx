@@ -16,8 +16,9 @@ import {
 import type { ReactNode } from 'react';
 
 import { GITHUB_URL, SIGN_IN_URL } from '../site';
-import { SchemaAgentDemo } from './demo';
+import { SchemaAgentDemo, SqlAgentDemo } from './demo';
 import {
+	AgentPickerDrawing,
 	AnswerDrawing,
 	AskDrawing,
 	ChartTypesDrawing,
@@ -26,7 +27,6 @@ import {
 	FilesDrawing,
 	RefusedDrawing,
 	SqlSeedDrawing,
-	StepsDrawing,
 	TablesDrawing,
 } from './drawings';
 import { AppWindow } from './hero';
@@ -36,12 +36,15 @@ import { ButtonLink, Section, SectionHead } from './ui';
 type Card = { title: string; text: string };
 
 /** A card with a drawing on top and its title and line under it. */
-function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode })[] }) {
+function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode; fill?: boolean })[] }) {
 	return (
 		<div className="grid gap-5 md:grid-cols-3">
 			{cards.map((card) => (
 				<article key={card.title} className="overflow-hidden rounded-2xl border border-border bg-card">
-					<div className="flex h-44 items-center justify-center border-b border-border bg-panel px-5" aria-hidden="true">
+					<div
+						className={`flex h-56 items-center justify-center border-b border-border bg-panel ${card.fill ? '' : 'px-5'}`}
+						aria-hidden="true"
+					>
 						{card.drawing}
 					</div>
 					<div className="p-6">
@@ -71,19 +74,19 @@ function TextCards({ cards, columns }: { cards: (Card & { icon: ReactNode })[]; 
 
 const STEPS = [
 	{
+		title: 'Choose your agent',
+		text: 'The SQL agent answers questions about data you have. The Schema agent designs a new database.',
+		drawing: <AgentPickerDrawing />,
+	},
+	{
 		title: 'Connect your data',
-		text: 'Add a database, or upload a CSV or Excel file. Every account also starts with a sample database.',
+		text: 'For the SQL agent, add a database or upload a CSV or Excel file. The Schema agent needs nothing: go straight to step 3.',
 		drawing: <ConnectionsDrawing />,
 	},
 	{
 		title: 'Ask in plain words',
 		text: 'Type the question the way you would ask a colleague. No table names needed.',
 		drawing: <AskDrawing />,
-	},
-	{
-		title: 'Watch it work',
-		text: 'The agent lists the tables, reads the columns it needs, writes a query and runs it. Every step is shown.',
-		drawing: <StepsDrawing />,
 	},
 	{
 		title: 'Get the answer',
@@ -94,11 +97,11 @@ const STEPS = [
 
 export function HowItWorks() {
 	return (
-		<Section id="how" title="How it works" lead="From a question to a chart in four steps.">
-			<ol className="grid gap-5 sm:grid-cols-2">
+		<Section id="how" title="How it works" lead="From a question to an answer in four steps.">
+			<ol className="grid gap-8 sm:grid-cols-2">
 				{STEPS.map((step, index) => (
 					<li key={step.title} className="overflow-hidden rounded-2xl border border-border bg-card">
-						<div className="flex h-44 items-center justify-center border-b border-border bg-panel px-5" aria-hidden="true">
+						<div className="flex h-52 items-center justify-center border-b border-border bg-panel px-6" aria-hidden="true">
 							{step.drawing}
 						</div>
 						<div className="p-6">
@@ -116,30 +119,38 @@ export function HowItWorks() {
 
 const SOURCES = ['PostgreSQL', 'MySQL', 'SQL Server', 'Snowflake', 'SQLite', 'CSV', 'Excel'];
 
+/** The first agent: its picture beside its heading, then what it gives you. */
 export function SqlAgentFeatures() {
 	return (
 		<div className="border-y border-border bg-panel">
-			<Section
-				id="sql"
-				title="SQL agent"
-				lead="For data you already have, in a database or in a file."
-			>
-				<div className="mb-8 flex flex-wrap items-center gap-2">
-					<span className="mr-1 text-sm text-muted-foreground">Works with</span>
-					{SOURCES.map((name) => (
-						<span
-							key={name}
-							className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium"
-						>
-							{name === 'CSV' || name === 'Excel' ? (
-								<FileSpreadsheet size={13} className="text-muted-foreground" />
-							) : (
-								<Database size={13} className="text-muted-foreground" />
-							)}
-							{name}
-						</span>
-					))}
+			<section id="sql" className="wrap section">
+				<div className="grid items-center gap-x-14 gap-y-10 lg:grid-cols-[1.25fr_0.75fr]">
+					<div className="lg:order-2">
+						<SectionHead title="SQL agent" lead="For data you already have, in a database or in a file." />
+						<p className="mt-8 text-sm text-muted-foreground">Works with</p>
+						<div className="mt-3 flex flex-wrap gap-2">
+							{SOURCES.map((name) => (
+								<span
+									key={name}
+									className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium"
+								>
+									{name === 'CSV' || name === 'Excel' ? (
+										<FileSpreadsheet size={13} className="text-muted-foreground" />
+									) : (
+										<Database size={13} className="text-muted-foreground" />
+									)}
+									{name}
+								</span>
+							))}
+						</div>
+					</div>
+					<div className="min-w-0 lg:order-1">
+						<AppWindow>
+							<SqlAgentDemo />
+						</AppWindow>
+					</div>
 				</div>
+				<div className="mt-16">
 				<DrawingCards
 					cards={[
 						{
@@ -159,6 +170,7 @@ export function SqlAgentFeatures() {
 						},
 					]}
 				/>
+				</div>
 				<div className="mt-5">
 					<TextCards
 						columns={2}
@@ -176,7 +188,7 @@ export function SqlAgentFeatures() {
 						]}
 					/>
 				</div>
-			</Section>
+			</section>
 		</div>
 	);
 }
@@ -206,8 +218,9 @@ export function SchemaAgent() {
 						},
 						{
 							title: 'ER diagram',
-							text: 'The tables and the links between them, with zoom.',
+							text: 'The tables and the links between their keys, on a canvas you can zoom.',
 							drawing: <ErDrawing />,
+							fill: true,
 						},
 						{
 							title: 'SQL and seed data',
