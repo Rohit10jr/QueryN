@@ -2,7 +2,7 @@ import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { GITHUB_URL, NAV_LINKS, SIGN_IN_URL } from '../site';
-import { GithubIcon, LogoMark } from './logo';
+import { GithubIcon, Wordmark } from './logo';
 import { ButtonLink } from './ui';
 
 export function Nav() {
@@ -12,9 +12,8 @@ export function Nav() {
 		<header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
 			{/* Three columns, so the links sit in the middle whatever the sides hold. */}
 			<div className="wrap grid h-18 grid-cols-[1fr_auto_1fr] items-center gap-6">
-				<a href="/" className="flex items-center gap-2.5 justify-self-start text-xl font-semibold tracking-tight">
-					<LogoMark size={26} />
-					QueryN
+				<a href="/" className="justify-self-start" aria-label="QueryN home">
+					<Wordmark />
 				</a>
 
 				<nav aria-label="Sections" className="hidden items-center gap-7 md:flex">

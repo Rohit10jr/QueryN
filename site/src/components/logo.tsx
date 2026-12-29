@@ -1,21 +1,44 @@
-/** The QueryN mark, the same shape and gradient as the app's icon. */
+/**
+ * The QueryN mark: the rounded diamond with a rounded hole, copied from the
+ * app's logo (frontend/src/components/icons/queryn-logo-plain.svg).
+ */
 export function LogoMark({ size = 24 }: { size?: number }) {
 	return (
-		<svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+		<svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
 			<defs>
 				<linearGradient id="qn-mark" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
 					<stop stopColor="#4F46E5" />
 					<stop offset="0.55" stopColor="#3B82F6" />
 					<stop offset="1" stopColor="#06B6D4" />
 				</linearGradient>
+				<mask id="qn-mark-hole">
+					<rect width="64" height="64" fill="white" />
+					<rect x="22.5" y="22.5" width="19" height="19" rx="5" transform="rotate(45 32 32)" fill="black" />
+				</mask>
 			</defs>
-			<path
-				fillRule="evenodd"
-				clipRule="evenodd"
+			<rect
+				x="9.5"
+				y="9.5"
+				width="45"
+				height="45"
+				rx="13"
+				transform="rotate(45 32 32)"
 				fill="url(#qn-mark)"
-				d="M32 2 L62 32 L32 62 L2 32 Z M32 20 L44 32 L32 44 L20 32 Z"
+				mask="url(#qn-mark-hole)"
 			/>
 		</svg>
+	);
+}
+
+/** The mark and the name, with the N in the logo's colours as in the app's full logo. */
+export function Wordmark({ size = 26 }: { size?: number }) {
+	return (
+		<span className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+			<LogoMark size={size} />
+			<span>
+				Query<span className="logo-n">N</span>
+			</span>
+		</span>
 	);
 }
 

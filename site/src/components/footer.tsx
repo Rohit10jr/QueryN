@@ -1,5 +1,5 @@
 import { BACKEND_README_URL, GITHUB_URL, ISSUES_URL, LICENSE_URL, NAV_LINKS, README_URL } from '../site';
-import { LogoMark } from './logo';
+import { Wordmark } from './logo';
 
 const PROJECT_LINKS = [
 	{ label: 'GitHub', href: GITHUB_URL },
@@ -31,9 +31,8 @@ export function Footer() {
 		<footer className="border-t border-border bg-panel">
 			<div className="wrap grid gap-10 py-12 sm:grid-cols-[1.4fr_1fr_1fr]">
 				<div>
-					<a href="/" className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
-						<LogoMark size={24} />
-						QueryN
+					<a href="/" className="inline-block" aria-label="QueryN home">
+						<Wordmark size={24} />
 					</a>
 					<p className="mt-3 max-w-xs text-sm text-muted-foreground">
 						Ask your database in plain words. Open source, and you run it yourself.

@@ -230,3 +230,11 @@ li {
 	stroke-dasharray: 4 3;
 	animation: er-flow 0.9s linear infinite;
 }
+
+/* The N of the name, in the logo's gradient. */
+.logo-n {
+	background: linear-gradient(135deg, #4f46e5, #3b82f6 55%, #06b6d4);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
