@@ -68,23 +68,63 @@ function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode; fill?: b
 }
 
 /** Plain cards, for the features that need no picture. */
-function TextCards({ cards, columns }: { cards: (Card & { icon: ReactNode })[]; columns: 2 | 4 }) {
+type TextCard = Card & { icon: ReactNode };
+
+/**
+ * Short points with an icon, set straight on the page with no box around
+ * them: boxes are kept for things that hold a picture or lead somewhere.
+ * `divided` draws a thin line between the columns.
+ */
+function TextCards({
+	cards,
+	columns,
+	divided = false,
+}: {
+	cards: TextCard[];
+	columns: 2 | 4;
+	divided?: boolean;
+}) {
 	return (
-		<div className={`grid gap-5 sm:grid-cols-2 ${columns === 4 ? 'lg:grid-cols-4' : ''}`}>
+		<div
+			className={`grid sm:grid-cols-2 ${columns === 4 ? 'lg:grid-cols-4' : ''} ${
+				divided ? 'gap-y-10 lg:gap-0' : 'gap-x-10 gap-y-10'
+			}`}
+		>
 			{cards.map((card, index) => (
 				<Reveal
 					as="article"
 					key={card.title}
 					delay={index * 50}
 					quiet
-					className="rounded-2xl border border-border bg-card p-6"
+					className={
+						divided ? `sm:px-6 lg:border-l lg:border-border ${index === 0 ? 'lg:border-l-0 lg:pl-0' : ''}` : ''
+					}
 				>
-					<span className="inline-flex size-9 items-center justify-center rounded-lg bg-muted">{card.icon}</span>
+					<span className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card">
+						{card.icon}
+					</span>
 					<h3 className="mt-4 text-base font-medium">{card.title}</h3>
 					<p className="mt-2 text-sm text-muted-foreground">{card.text}</p>
 				</Reveal>
 			))}
 		</div>
+	);
+}
+
+/** The same points as a list: one row each, a line between rows. */
+function PointList({ points }: { points: TextCard[] }) {
+	return (
+		<Reveal as="div" delay={80} className="border-t border-border">
+			{points.map((point) => (
+				<div key={point.title} className="flex gap-4 border-b border-border py-5">
+					<span className="mt-0.5 shrink-0 text-muted-foreground">{point.icon}</span>
+					<div>
+						<h3 className="text-base font-medium">{point.title}</h3>
+						<p className="mt-1 text-sm text-muted-foreground">{point.text}</p>
+					</div>
+				</div>
+			))}
+		</Reveal>
 	);
 }
 
@@ -194,7 +234,7 @@ export function SqlAgentFeatures() {
 					]}
 				/>
 				</div>
-				<div className="mt-5">
+				<div className="mt-12">
 					<TextCards
 						columns={2}
 						cards={[
@@ -253,7 +293,7 @@ export function SchemaAgent() {
 					]}
 				/>
 			</div>
-			<div className="mt-5">
+			<div className="mt-12">
 				<TextCards
 					columns={4}
 					cards={[
@@ -289,6 +329,7 @@ export function BothAgents() {
 		<div className="border-y border-border bg-panel">
 			<Section id="both" title="For both agents" lead="What you get whichever agent you use.">
 				<TextCards
+					divided
 					columns={4}
 					cards={[
 						{
@@ -318,40 +359,38 @@ export function BothAgents() {
 	);
 }
 
+const SECURITY_POINTS: TextCard[] = [
+	{
+		icon: <Lock size={18} />,
+		title: 'Passwords stored encrypted',
+		text: 'Saved database connections are encrypted before they are stored, with a key that only your server holds.',
+	},
+	{
+		icon: <KeyRound size={18} />,
+		title: 'Model keys stored encrypted',
+		text: 'The provider keys an admin saves are encrypted the same way.',
+	},
+	{
+		icon: <EyeOff size={18} />,
+		title: 'Passwords stay on the server',
+		text: 'A saved connection is shown with its password replaced by ***. The password is never sent back to the browser.',
+	},
+	{
+		icon: <ShieldCheck size={18} />,
+		title: 'Read-only, twice',
+		text: 'Each query is checked before it runs. On PostgreSQL, MySQL and SQLite the database session is set to read-only as well.',
+	},
+];
+const SECURITY_LEAD =
+	'Your database password and your model keys are the most sensitive things QueryN holds. Here is how it treats them.';
+
 /** How passwords, keys and your data are protected. True of both agents. */
 export function Security() {
 	return (
-		<Section
-			id="security"
-			title="Security"
-			lead="Your database password and your model keys are the most sensitive things QueryN holds. Here is how it treats them."
-		>
-			<TextCards
-				columns={4}
-				cards={[
-					{
-						icon: <Lock size={18} />,
-						title: 'Passwords stored encrypted',
-						text: 'Saved database connections are encrypted before they are stored, with a key that only your server holds.',
-					},
-					{
-						icon: <KeyRound size={18} />,
-						title: 'Model keys stored encrypted',
-						text: 'The provider keys an admin saves are encrypted the same way.',
-					},
-					{
-						icon: <EyeOff size={18} />,
-						title: 'Passwords stay on the server',
-						text: 'A saved connection is shown with its password replaced by ***. The password is never sent back to the browser.',
-					},
-					{
-						icon: <ShieldCheck size={18} />,
-						title: 'Read-only, twice',
-						text: 'Each query is checked before it runs. On PostgreSQL, MySQL and SQLite the database session is set to read-only as well.',
-					},
-				]}
-			/>
-		</Section>
+		<section id="security" className="wrap section grid gap-x-16 gap-y-8 lg:grid-cols-[0.8fr_1.2fr]">
+			<SectionHead title="Security" lead={SECURITY_LEAD} />
+			<PointList points={SECURITY_POINTS} />
+		</section>
 	);
 }
 
