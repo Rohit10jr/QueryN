@@ -1,14 +1,55 @@
 import { Menu, Moon, Sun, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { GITHUB_URL, NAV_LINKS, NEW_TAB, SIGN_IN_URL } from '../site';
 import { GithubIcon, Wordmark } from './logo';
 import { useTheme } from './theme';
 import { ButtonLink } from './ui';
 
+/** Every section of the page, in order. Some have a header link, some do not. */
+const SECTIONS = ['how', 'sql', 'schema', 'both', 'security', 'faq'];
+
+/**
+ * The id of the section being read: the last one whose top has passed a line
+ * a third of the way down the screen. Empty above the first section.
+ */
+function useCurrentSection() {
+	const [current, setCurrent] = useState('');
+
+	useEffect(() => {
+		let queued = false;
+		const update = () => {
+			queued = false;
+			const line = window.innerHeight / 3;
+			let found = '';
+			for (const id of SECTIONS) {
+				const top = document.getElementById(id)?.getBoundingClientRect().top;
+				if (top !== undefined && top <= line) found = id;
+			}
+			setCurrent(found);
+		};
+		const onScroll = () => {
+			if (queued) return;
+			queued = true;
+			requestAnimationFrame(update);
+		};
+		update();
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onScroll);
+		return () => {
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onScroll);
+		};
+	}, []);
+
+	return current;
+}
+
 export function Nav() {
 	const [open, setOpen] = useState(false);
 	const { dark, toggle } = useTheme();
+	const current = useCurrentSection();
+	const isCurrent = (href: string) => href.split('#')[1] === current;
 
 	return (
 		<header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
@@ -20,7 +61,14 @@ export function Nav() {
 
 				<nav aria-label="Sections" className="hidden items-center gap-7 md:flex">
 					{NAV_LINKS.map((link) => (
-						<a key={link.href} href={link.href} className="text-sm text-muted-foreground transition hover:text-foreground">
+						<a
+							key={link.href}
+							href={link.href}
+							aria-current={isCurrent(link.href) ? 'location' : undefined}
+							className={`text-sm transition hover:text-foreground ${
+								isCurrent(link.href) ? 'font-medium text-foreground' : 'text-muted-foreground'
+							}`}
+						>
 							{link.label}
 						</a>
 					))}
@@ -67,7 +115,8 @@ export function Nav() {
 							key={link.href}
 							href={link.href}
 							onClick={() => setOpen(false)}
-							className="block rounded-md px-2 py-2.5 text-base hover:bg-muted"
+							aria-current={isCurrent(link.href) ? 'location' : undefined}
+							className={`block rounded-md px-2 py-2.5 text-base hover:bg-muted ${isCurrent(link.href) ? 'font-medium' : ''}`}
 						>
 							{link.label}
 						</a>
