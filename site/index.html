@@ -17,15 +17,16 @@
     />
     <meta property="og:type" content="website" />
     <title>QueryN: ask your database in plain words</title>
+    <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
-      // Set the theme before the page paints, so it does not flash.
+      // Follow the device's light or dark setting.
       (function () {
-        var saved = null;
-        try {
-          saved = localStorage.getItem('queryn-site-theme');
-        } catch (e) {}
-        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.classList.toggle('dark', dark);
+        var dark = matchMedia('(prefers-color-scheme: dark)');
+        function apply() {
+          document.documentElement.classList.toggle('dark', dark.matches);
+        }
+        dark.addEventListener('change', apply);
+        apply();
       })();
     </script>
   </head>

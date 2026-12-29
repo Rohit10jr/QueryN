@@ -1,11 +1,12 @@
-import { ChevronDown } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
 
-import { Section } from './ui';
+import { SectionHead } from './ui';
 
 const QUESTIONS = [
 	{
-		q: 'Is there a hosted version?',
-		a: 'No. QueryN is something you run yourself, on your own machine or server. This site only shows what it does.',
+		q: 'Can I try QueryN on this site?',
+		a: 'No. This is the public site: it shows what QueryN does, but it does not create accounts or connect to a database. To use it, clone the code and run your own copy.',
 	},
 	{
 		q: 'Can it change or delete my data?',
@@ -29,23 +30,49 @@ const QUESTIONS = [
 	},
 ];
 
+/** The heading on the left, the questions on the right. One answer is open at a time. */
 export function Faq() {
+	const [open, setOpen] = useState<number | null>(null);
+
 	return (
-		<Section id="faq" title="Questions">
-			<div className="max-w-3xl divide-y divide-border border-y border-border">
-				{QUESTIONS.map((item) => (
-					<details key={item.q} className="group">
-						<summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[17px] font-medium [&::-webkit-details-marker]:hidden">
-							{item.q}
-							<ChevronDown
-								size={18}
-								className="shrink-0 text-muted-foreground transition group-open:rotate-180"
-							/>
-						</summary>
-						<p className="pb-5 leading-relaxed text-muted-foreground">{item.a}</p>
-					</details>
-				))}
+		<section id="faq" className="mx-auto grid w-full max-w-6xl gap-x-16 gap-y-8 px-5 py-20 lg:grid-cols-[0.8fr_1.2fr]">
+			<SectionHead title="FAQ" lead="The questions people ask first." />
+			<div className="border-t border-border">
+				{QUESTIONS.map((item, index) => {
+					const isOpen = open === index;
+					return (
+						<div key={item.q} data-open={isOpen} className="group border-b border-border">
+							<h3>
+								<button
+									type="button"
+									id={`faq-q-${index}`}
+									aria-expanded={isOpen}
+									aria-controls={`faq-a-${index}`}
+									onClick={() => setOpen(isOpen ? null : index)}
+									className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-base font-medium"
+								>
+									{item.q}
+									<Plus
+										size={16}
+										className="shrink-0 text-muted-foreground transition duration-500 group-hover:text-foreground group-data-[open=true]:rotate-45 group-data-[open=true]:text-foreground"
+									/>
+								</button>
+							</h3>
+							<div
+								id={`faq-a-${index}`}
+								role="region"
+								aria-labelledby={`faq-q-${index}`}
+								className="faq-answer"
+								inert={!isOpen}
+							>
+								<div>
+									<p className="max-w-xl pb-5 text-sm text-muted-foreground">{item.a}</p>
+								</div>
+							</div>
+						</div>
+					);
+				})}
 			</div>
-		</Section>
+		</section>
 	);
 }

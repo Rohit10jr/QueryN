@@ -11,12 +11,22 @@ export function ButtonLink({ variant = 'primary', size = 'md', className = '', .
 		variant === 'primary'
 			? 'bg-primary text-primary-foreground hover:opacity-90'
 			: 'border border-border bg-card text-foreground hover:bg-muted';
-	const box = size === 'lg' ? 'h-11 px-5 text-[15px]' : 'h-9 px-3.5 text-sm';
+	const box = size === 'lg' ? 'h-11 px-5 text-base' : 'h-9 px-4 text-sm';
 	return (
 		<a
 			className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition ${look} ${box} ${className}`}
 			{...props}
 		/>
+	);
+}
+
+/** A section's heading and the line under it. */
+export function SectionHead({ title, lead }: { title: string; lead?: string }) {
+	return (
+		<div className="max-w-2xl">
+			<h2 className="heading-4">{title}</h2>
+			{lead ? <p className="mt-3 text-base text-muted-foreground">{lead}</p> : null}
+		</div>
 	);
 }
 
@@ -33,12 +43,9 @@ export function Section({
 	children: ReactNode;
 }) {
 	return (
-		<section id={id} className="mx-auto w-full max-w-6xl px-5 py-16 sm:py-20">
-			<div className="mb-10 max-w-2xl">
-				<h2 className="text-3xl font-medium tracking-tight sm:text-4xl">{title}</h2>
-				{lead ? <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{lead}</p> : null}
-			</div>
-			{children}
+		<section id={id} className="mx-auto w-full max-w-6xl px-5 py-20">
+			<SectionHead title={title} lead={lead} />
+			<div className="mt-10">{children}</div>
 		</section>
 	);
 }

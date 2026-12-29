@@ -2,8 +2,7 @@ import { Faq } from './components/faq';
 import { Footer } from './components/footer';
 import { Hero } from './components/hero';
 import { Nav } from './components/nav';
-import { RunIt } from './components/run';
-import { Agents, Closing, Features, HowItWorks } from './components/sections';
+import { Closing, Features, HowItWorks, SchemaAgent } from './components/sections';
 
 export function App() {
 	return (
@@ -17,10 +16,9 @@ export function App() {
 			<Nav />
 			<main id="main" className="flex-1">
 				<Hero />
-				<Agents />
 				<HowItWorks />
 				<Features />
-				<RunIt />
+				<SchemaAgent />
 				<Faq />
 				<Closing />
 			</main>

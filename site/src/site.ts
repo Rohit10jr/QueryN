@@ -4,10 +4,12 @@ export const BACKEND_README_URL = `${GITHUB_URL}/blob/main/backend/README.md`;
 export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`;
 export const ISSUES_URL = `${GITHUB_URL}/issues`;
 
+/** The page that says sign-in is off on this site. */
+export const SIGN_IN_URL = '/login.html';
+
 export const NAV_LINKS = [
-	{ label: 'Agents', href: '#agents' },
-	{ label: 'How it works', href: '#how' },
-	{ label: 'Features', href: '#features' },
-	{ label: 'Run it yourself', href: '#run' },
-	{ label: 'FAQ', href: '#faq' },
+	{ label: 'How it works', href: '/#how' },
+	{ label: 'Features', href: '/#features' },
+	{ label: 'Schema agent', href: '/#schema' },
+	{ label: 'FAQ', href: '/#faq' },
 ];
