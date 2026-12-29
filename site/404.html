@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/queryn-logo-plain.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/queryn-favicon.svg" />
+    <link rel="apple-touch-icon" href="/queryn-logo-plain.png" />
+    <meta
+      name="description"
+      content="QueryN answers questions about your database in plain words, with the SQL, the rows and a chart. Open source, and you run it yourself."
+    />
+    <meta property="og:title" content="QueryN: ask your database in plain words" />
+    <meta
+      property="og:description"
+      content="Ask a question, get the SQL, the rows and a chart. Open source, and you run it yourself."
+    />
+    <meta property="og:type" content="website" />
+    <title>Page not found · QueryN</title>
+    <meta name="robots" content="noindex" />
+    <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Set the theme before the page paints: the visitor's choice if they
+      // made one with the switch, otherwise the device's setting.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('queryn-site-theme');
+        } catch (e) {}
+        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', dark);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/not-found.tsx"></script>
+  </body>
+</html>

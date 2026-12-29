@@ -1,8 +1,9 @@
 # QueryN site
 
 The public site that shows what QueryN does. It is static: it has no backend
-and does not run the app. It has two pages: the home page, and a page that says
-sign-in is off, which is where "Get started" leads.
+and does not run the app. It has three pages: the home page, a page that says
+sign-in is off, which is where "Get started" leads, and `404.html`, which
+Vercel shows for any address that does not exist.
 
 ```bash
 cd site

@@ -6,12 +6,13 @@ import { defineConfig } from 'vite';
 
 const page = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
-// The public site: two static pages, built to `dist/`.
+// The public site: static pages, built to `dist/`.
 export default defineConfig({
 	plugins: [viteReact(), tailwindcss()],
 	build: {
 		rollupOptions: {
-			input: { home: page('index.html'), login: page('login.html') },
+			// Vercel serves 404.html for any address that does not exist.
+			input: { home: page('index.html'), login: page('login.html'), notFound: page('404.html') },
 		},
 	},
 });
