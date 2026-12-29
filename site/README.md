@@ -21,6 +21,9 @@ License).
 
 ## Deploying on Vercel
 
-Create a Vercel project from this repository and set its **Root Directory** to
-`site`. Vercel detects Vite; the build command is `npm run build` and the output
+The site is live at https://query-n.vercel.app. Vercel builds it again on every
+push to `main`.
+
+To set it up from scratch, create a Vercel project from this repository and set
+its **Root Directory** to `site`. Vercel detects Vite; the build command is `npm run build` and the output
 folder is `dist`.
