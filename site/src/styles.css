@@ -23,6 +23,8 @@
 	--radius-2xl: calc(var(--radius) + 8px);
 	--color-background: var(--background);
 	--color-panel: var(--panel);
+	--color-tile: var(--tile);
+	--color-well: var(--well);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
 	--color-primary: var(--primary);
@@ -43,6 +45,13 @@
 	--panel: oklch(0.98 0 0);
 	--foreground: oklch(0 0 0 / 0.85);
 	--card: oklch(1 0 0);
+	/*
+	 * The picture cards (the four steps and the three under each agent) get
+	 * their own white and grey, a touch off the page's, so the card and its
+	 * drawing area do not melt into the page or the grey band behind them.
+	 */
+	--tile: oklch(0.992 0 0);
+	--well: oklch(0.958 0 0);
 	--primary: oklch(0.208 0.042 265.755);
 	--primary-foreground: oklch(0.984 0.003 247.858);
 	--muted: oklch(0.94 0 0);
@@ -68,6 +77,8 @@
 	--panel: oklch(0.185 0.007 270);
 	--foreground: oklch(0.984 0.003 247.858);
 	--card: oklch(0.228 0.009 270);
+	--tile: oklch(0.236 0.009 270);
+	--well: oklch(0.2 0.008 270);
 	--primary: oklch(0.929 0.013 255.508);
 	--primary-foreground: oklch(0.21 0.008 270);
 	--muted: oklch(0.285 0.012 270);

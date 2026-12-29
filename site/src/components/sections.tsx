@@ -49,10 +49,10 @@ function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode; fill?: b
 					key={card.title}
 					delay={index * 50}
 					quiet
-					className="overflow-hidden rounded-2xl border border-border bg-card"
+					className="overflow-hidden rounded-2xl border border-border bg-tile"
 				>
 					<div
-						className={`flex h-56 items-center justify-center border-b border-border bg-panel ${card.fill ? '' : 'px-5'}`}
+						className={`flex h-56 items-center justify-center border-b border-border bg-well ${card.fill ? '' : 'px-5'}`}
 						aria-hidden="true"
 					>
 						{card.drawing}
@@ -160,9 +160,9 @@ export function HowItWorks() {
 						as="li"
 						key={step.title}
 						delay={(index % 2) * 80}
-						className="overflow-hidden rounded-2xl border border-border bg-card"
+						className="overflow-hidden rounded-2xl border border-border bg-tile"
 					>
-						<div className="flex h-52 items-center justify-center border-b border-border bg-panel px-6" aria-hidden="true">
+						<div className="flex h-52 items-center justify-center border-b border-border bg-well px-6" aria-hidden="true">
 							{step.drawing}
 						</div>
 						<div className="p-6">
