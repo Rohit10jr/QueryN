@@ -58,7 +58,7 @@ export function Hero() {
 					<a
 						key={agent.href}
 						href={agent.href}
-						className="group flex flex-col rounded-2xl border border-border bg-card p-6 transition hover:border-ring hover:shadow-lg hover:shadow-black/5"
+						className="group flex flex-col rounded-2xl border border-border bg-card p-6 transition duration-200 hover:-translate-y-0.5 hover:border-ring hover:shadow-lg hover:shadow-black/5 motion-reduce:hover:translate-y-0"
 					>
 						<span className="flex items-center gap-3">
 							<span className="inline-flex size-10 items-center justify-center rounded-xl bg-muted">{agent.icon}</span>
