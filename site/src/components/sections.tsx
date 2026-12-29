@@ -310,7 +310,8 @@ export function SchemaAgent() {
 
 export function BothAgents() {
 	return (
-		<div className="border-y border-border bg-panel">
+		// No line below: Security follows on the same grey band.
+		<div className="border-t border-border bg-panel">
 			<Section id="both" title="For both agents" lead="What you get whichever agent you use.">
 				<TextCards
 					divided
@@ -376,7 +377,7 @@ const SECURITY_LEAD =
  */
 export function Security() {
 	return (
-		// The same grey band as the section above; that one already drew the line between them.
+		// The same grey band as the section above, with no line between the two.
 		<div className="border-b border-border bg-panel">
 			<Section id="security" title="Security" lead={SECURITY_LEAD}>
 				<Reveal delay={80} className="grid overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-2">
