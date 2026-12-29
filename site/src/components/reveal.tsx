@@ -4,6 +4,8 @@ import type { ComponentPropsWithRef, ElementType, ReactNode } from 'react';
 /**
  * Fades and lifts its children into place once, the first time they scroll
  * into view. Blocks side by side pass a growing `delay` so they arrive in turn.
+ * `quiet` is for small cards: a shorter rise and a quicker settle, so a row of
+ * them does not compete with the large block above it.
  *
  * Nothing is hidden unless scripts run: the hidden state in styles.css applies
  * only under the `js` class that the page's first script sets.
@@ -11,12 +13,14 @@ import type { ComponentPropsWithRef, ElementType, ReactNode } from 'react';
 export function Reveal({
 	as = 'div',
 	delay = 0,
+	quiet = false,
 	className = '',
 	children,
 	...rest
 }: {
 	as?: 'div' | 'article' | 'li';
 	delay?: number;
+	quiet?: boolean;
 	className?: string;
 	children: ReactNode;
 	id?: string;
@@ -47,7 +51,7 @@ export function Reveal({
 	return (
 		<Tag
 			ref={ref}
-			className={`reveal ${className}`}
+			className={`reveal ${quiet ? 'reveal-quiet' : ''} ${className}`}
 			data-in={shown}
 			style={delay ? { transitionDelay: `${delay}ms` } : undefined}
 			{...rest}

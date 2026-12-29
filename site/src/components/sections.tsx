@@ -47,7 +47,8 @@ function DrawingCards({ cards }: { cards: (Card & { drawing: ReactNode; fill?: b
 				<Reveal
 					as="article"
 					key={card.title}
-					delay={index * 80}
+					delay={index * 50}
+					quiet
 					className="overflow-hidden rounded-2xl border border-border bg-card"
 				>
 					<div
@@ -71,7 +72,13 @@ function TextCards({ cards, columns }: { cards: (Card & { icon: ReactNode })[]; 
 	return (
 		<div className={`grid gap-5 sm:grid-cols-2 ${columns === 4 ? 'lg:grid-cols-4' : ''}`}>
 			{cards.map((card, index) => (
-				<Reveal as="article" key={card.title} delay={index * 80} className="rounded-2xl border border-border bg-card p-6">
+				<Reveal
+					as="article"
+					key={card.title}
+					delay={index * 50}
+					quiet
+					className="rounded-2xl border border-border bg-card p-6"
+				>
 					<span className="inline-flex size-9 items-center justify-center rounded-lg bg-muted">{card.icon}</span>
 					<h3 className="mt-4 text-base font-medium">{card.title}</h3>
 					<p className="mt-2 text-sm text-muted-foreground">{card.text}</p>

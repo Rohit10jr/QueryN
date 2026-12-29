@@ -270,6 +270,11 @@ li {
 	opacity: 1;
 	transform: none;
 }
+/* Small cards: a shorter rise and a quicker settle than the large blocks. */
+.js .reveal-quiet {
+	transform: translateY(8px);
+	transition-duration: 0.45s;
+}
 /* The pictures play their steps when they come into view, not at page load. */
 .js .reveal:not([data-in='true']) :is(.step, .bar) {
 	animation-play-state: paused;
