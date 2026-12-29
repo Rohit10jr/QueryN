@@ -47,9 +47,9 @@ export function Hero() {
 					<br />
 					Design your next one.
 				</h1>
-				<p className="mx-auto mt-6 max-w-xl text-base text-muted-foreground">
+				<p className="mx-auto mt-8 max-w-xl text-base text-muted-foreground">
 					Ask questions about your data in plain words, or describe a new database and get the tables and the
-					SQL. Open source, and it runs on your own machine with your own model keys.
+					SQL. Open source. Self-hosted. Your own model keys.
 				</p>
 			</div>
 

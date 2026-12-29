@@ -97,8 +97,8 @@ li {
  * text-xl (20), text-base (16), text-sm (14) and text-xs (12). Nothing in between.
  */
 .heading-1 {
-	font-size: 60px;
-	line-height: 60px;
+	font-size: 68px;
+	line-height: 68px;
 	font-weight: 600;
 	letter-spacing: -0.045em;
 }
@@ -122,8 +122,8 @@ li {
 }
 @media (max-width: 760px) {
 	.heading-1 {
-		font-size: 36px;
-		line-height: 40px;
+		font-size: 40px;
+		line-height: 44px;
 	}
 	.heading-3 {
 		font-size: 30px;
