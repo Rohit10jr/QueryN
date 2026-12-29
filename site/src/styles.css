@@ -2,6 +2,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Geist, under the SIL Open Font License: public/fonts/GEIST-LICENSE.txt */
+@font-face {
+	font-family: 'Geist';
+	src: url('/fonts/geist-latin.woff2') format('woff2');
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
 /*
  * The same colours, radius and fonts as the app (frontend/src/styles.css), so
  * the site and the product look like one thing. Keep the two in step.
@@ -67,9 +76,7 @@ body {
 	margin: 0;
 	background: var(--background);
 	color: var(--foreground);
-	font-family:
-		-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans',
-		'Droid Sans', 'Helvetica Neue', sans-serif;
+	font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 }
@@ -78,6 +85,71 @@ h1,
 h2,
 h3 {
 	text-wrap: balance;
+}
+
+p,
+li {
+	text-wrap: pretty;
+}
+
+/*
+ * The type scale. Headings use these classes; everything else uses Tailwind's
+ * text-xl (20), text-base (16), text-sm (14) and text-xs (12). Nothing in between.
+ */
+.heading-1 {
+	font-size: 60px;
+	line-height: 60px;
+	font-weight: 600;
+	letter-spacing: -0.045em;
+}
+.heading-3 {
+	font-size: 36px;
+	line-height: 40px;
+	font-weight: 600;
+	letter-spacing: -0.035em;
+}
+.heading-4 {
+	font-size: 30px;
+	line-height: 36px;
+	font-weight: 600;
+	letter-spacing: -0.03em;
+}
+.heading-6 {
+	font-size: 20px;
+	line-height: 28px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+}
+@media (max-width: 760px) {
+	.heading-1 {
+		font-size: 36px;
+		line-height: 40px;
+	}
+	.heading-3 {
+		font-size: 30px;
+		line-height: 36px;
+	}
+	.heading-4 {
+		font-size: 24px;
+		line-height: 32px;
+	}
+}
+
+/* An answer in the questions list opens and closes smoothly. */
+.faq-answer {
+	display: grid;
+	grid-template-rows: 0fr;
+	opacity: 0;
+	transition:
+		grid-template-rows 0.4s ease,
+		opacity 0.4s ease;
+}
+.faq-answer > div {
+	overflow: hidden;
+}
+[data-open='true'] > .faq-answer {
+	grid-template-rows: 1fr;
+	opacity: 1;
 }
 
 :focus-visible {
